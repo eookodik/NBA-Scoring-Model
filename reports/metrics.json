@@ -1,0 +1,172 @@
+{
+  "finals": 340,
+  "box_scores": 340,
+  "all_finals": {
+    "games": 340,
+    "archived_close_games": 340,
+    "archived_close_books": [
+      "DraftKings"
+    ],
+    "archived_close_minus_3_wlp": [
+      187,
+      153,
+      0
+    ],
+    "archived_close_wlp": [
+      160,
+      180,
+      0
+    ],
+    "model_mae": 15.071,
+    "model_bias": 0.81,
+    "model_rmse": 19.035,
+    "second_half_mean": 111.694,
+    "paired_market_mae": 14.226,
+    "paired_model_mae": 15.071,
+    "paired_cross_check_mae": 15.026
+  },
+  "efficiency_ready": {
+    "games": 262,
+    "archived_close_games": 262,
+    "archived_close_books": [
+      "DraftKings"
+    ],
+    "archived_close_minus_3_wlp": [
+      145,
+      117,
+      0
+    ],
+    "archived_close_wlp": [
+      125,
+      137,
+      0
+    ],
+    "model_mae": 15.056,
+    "model_bias": 1.865,
+    "model_rmse": 19.033,
+    "second_half_mean": 111.324,
+    "paired_market_mae": 14.221,
+    "paired_model_mae": 15.056,
+    "paired_cross_check_mae": 14.998
+  },
+  "december_1_onward": {
+    "games": 37,
+    "archived_close_games": 37,
+    "archived_close_books": [
+      "DraftKings"
+    ],
+    "archived_close_minus_3_wlp": [
+      21,
+      16,
+      0
+    ],
+    "archived_close_wlp": [
+      20,
+      17,
+      0
+    ],
+    "model_mae": 14.422,
+    "model_bias": 1.155,
+    "model_rmse": 17.45,
+    "second_half_mean": 111.757,
+    "paired_market_mae": 14.554,
+    "paired_model_mae": 14.422,
+    "paired_cross_check_mae": 14.231
+  },
+  "projected_margin_at_least_10": {
+    "games": 33,
+    "archived_close_games": 33,
+    "archived_close_books": [
+      "DraftKings"
+    ],
+    "archived_close_minus_3_wlp": [
+      16,
+      17,
+      0
+    ],
+    "archived_close_wlp": [
+      14,
+      19,
+      0
+    ],
+    "model_mae": 16.044,
+    "model_bias": 1.202,
+    "model_rmse": 18.412,
+    "second_half_mean": 115.606,
+    "paired_market_mae": 14.833,
+    "paired_model_mae": 16.044,
+    "paired_cross_check_mae": 16.292
+  },
+  "projected_margin_below_10": {
+    "games": 229,
+    "archived_close_games": 229,
+    "archived_close_books": [
+      "DraftKings"
+    ],
+    "archived_close_minus_3_wlp": [
+      129,
+      100,
+      0
+    ],
+    "archived_close_wlp": [
+      111,
+      118,
+      0
+    ],
+    "model_mae": 14.914,
+    "model_bias": 1.96,
+    "model_rmse": 19.121,
+    "second_half_mean": 110.707,
+    "paired_market_mae": 14.133,
+    "paired_model_mae": 14.914,
+    "paired_cross_check_mae": 14.811
+  },
+  "actual_q3_margin_at_least_15": {
+    "games": 75,
+    "archived_close_games": 75,
+    "archived_close_books": [
+      "DraftKings"
+    ],
+    "archived_close_minus_3_wlp": [
+      51,
+      24,
+      0
+    ],
+    "archived_close_wlp": [
+      41,
+      34,
+      0
+    ],
+    "model_mae": 14.417,
+    "model_bias": -1.818,
+    "model_rmse": 18.235,
+    "second_half_mean": 111.827,
+    "paired_market_mae": 13.273,
+    "paired_model_mae": 14.417,
+    "paired_cross_check_mae": 14.306
+  },
+  "actual_q3_margin_below_15": {
+    "games": 187,
+    "archived_close_games": 187,
+    "archived_close_books": [
+      "DraftKings"
+    ],
+    "archived_close_minus_3_wlp": [
+      94,
+      93,
+      0
+    ],
+    "archived_close_wlp": [
+      84,
+      103,
+      0
+    ],
+    "model_mae": 15.312,
+    "model_bias": 3.342,
+    "model_rmse": 19.344,
+    "second_half_mean": 111.123,
+    "paired_market_mae": 14.602,
+    "paired_model_mae": 15.312,
+    "paired_cross_check_mae": 15.275
+  }
+}

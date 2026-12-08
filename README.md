@@ -1,2 +1,53 @@
-# NBA-Scoring-Model
-NBA game-total forecasting and Over-only backtesting
+# NBA Over Model V1.0
+
+Independent NBA team scores and game totals, with a rolling 2026–27 audit and FanDuel Over-only slate output. Python 3.10 or newer with the standard library. Run the commands from the extracted folder. The included data covers October 20 through December 7, 2026 ET.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| collect.py | Pull date-by-date ESPN schedules, final scores, team boxes and archived sportsbook totals |
+| model.py | Rebuild pregame team forecasts, grade results and render the optional daily slate |
+| games.csv | Observed game inputs, quarter splits, estimated possessions and archived market source by game |
+| reports/walk_forward.csv | One row per game with pregame forecast, market, final, grades and eligibility |
+| reports/metrics.json | Error, bias, paired market results and mismatch splits |
+| fanduel_slate.csv | Input template for one daily slate in screenshot order |
+
+The two CSV audit files open directly in Excel.
+
+## Reproduce or update
+
+```bash
+python3 model.py
+python3 collect.py --season 2027 --start 2026-10-20 --end 2026-12-08 --refresh-from 2026-12-08
+python3 model.py --slate fanduel_slate.csv
+```
+
+Use the included games without a network connection for the first command. For a daily refresh, set the end date to the slate date and refresh any days previously collected before their finals. Include the season start each time so training history stays intact. The collector caches ESPN responses locally. A failed scoreboard fetch stops the run. A failed final box fetch is marked in the game data and excluded from the possession profiles. The archived market subset is reported separately.
+
+## Pregame forecast
+
+Freeze team and league inputs at the start of the game's Eastern calendar date. Prior results come only from earlier calendar dates. Use current-season team data and fixed generic opening priors of 112 points and 99 possessions. The league baselines shrink toward these priors until there is adequate season data.
+
+- Estimate shared game possessions by averaging each team's FGA + 0.44 × FTA − offensive rebounds + total turnovers. Normalize pace to 48 minutes during overtime. Compute offensive and defensive points per 100 estimated possessions.
+- For each team, shrink its last 20 available box scores toward the prior league baseline with six games of prior weight. Blend in up to 20% weight on its last six box scores. The forecast pace averages the teams' blended pace.
+- For each offense, add 75% of the sum of its offensive rating deviation and the opponent's defensive rating deviation to league efficiency. Multiply by pace ÷ 100. Add the prior league's expected overtime scoring, split evenly across sides. Apply a provisional ±1.1-point home/away score split and −0.6 scoring points for a team on the second night of a back-to-back. Remove the venue adjustment at neutral sites.
+- Cross-check separately using each offense's last 18 points scored and the opponent's points allowed, shrunk toward league scoring with six prior games. Use that as the opening fallback if either team has fewer than five prior boxes. Both models use the same rest, venue and lineup scenario inputs. They provide two estimates from related data.
+- Lineup adjustments are sourced, timestamped user inputs in team scoring points. Use the NBA injury report for availability and record the net scoring effect on the appropriate side. Leave historical injury impacts blank unless a pregame source and an adjustment are available. The bundled backtest uses zero lineup adjustments. The coefficients and category thresholds are provisional.
+- The ledger forecasts each team's score and records the implied margin, independent total, model total minus 3, and scoring cross-check. Market fields are added after the forecasts. Final totals include overtime. Second-half diagnostics cover regulation quarters three and four.
+
+Sources: [NBA stats glossary](https://www.nba.com/stats/help/glossary), [NBA injury reports](https://www.nba.com/players/injury-report), and the ESPN summary URL on each games.csv row. The possession estimate is the implementation's box-score approximation. ESPN's archived book, open and close come from its summary's published odds fields.
+
+## FanDuel slate
+
+Match ESPN game IDs and give every screenshot row a unique slate_order. A row with missing odds stays in the full slate as PASS. Enter the main total and the exact available alternate, with pre-tip capture time including a UTC offset and the FanDuel source. Include the alternate price when known. The suggested lower and upper half-points surround FanDuel minus three. Use the lower available half-point if the exact target is unavailable and the choice is between the adjacent half-points. Enter the alternate you verified. The software keeps the actual line distinct from the hypothetical target and grades them independently. For historical open and close, include only independently verified FanDuel values and record their provenance in the source field.
+
+Set injury_review to Clear, Adjusted or Pending. Clear and Adjusted require a timestamp before tip and a source. Enter signed points adjustments if applicable. The engine rejects post-tip evidence. For archived NBA games with only ESPN DraftKings odds, the FanDuel fields remain blank.
+
+PLAY requires both projections at least five points above the verified alternate. STRONG LEAN requires both at least three above. LEAN indicates a smaller edge or model disagreement. PASS covers insufficient edge or missing required evidence. The provisional 10-point projected margin flag caps a PLAY at STRONG LEAN and keeps that game out of parlay suggestions. It applies no automatic total deduction. The report lists the full slate, then individual PLAYs and STRONG LEANs with rank and stars, then distinct Over-only parlays if at least four legs qualify. All displays retain screenshot sequence. Stars are tiers rather than calibrated probabilities.
+
+## Reading the audit
+
+The bundle includes 340 ESPN regular-season finals and 340 complete boxes. The pace-and-efficiency model is available for 262 games after the warm-up. Compare each model and the closing market on the same rows. The reported alternate hit rate for archived DraftKings close minus three is a threshold simulation. FanDuel coverage, alternate prices, sportsbook availability, and return on investment are unverified for this historical sample.
+
+The 10-point projected-margin group is a pregame diagnostic. The 15-point actual third-quarter margin group is a postgame diagnostic. The latter cannot be used as a pregame input. Both group comparisons are descriptive. December 1 onward is a recent chronological evaluation window rather than a prospective holdout.
