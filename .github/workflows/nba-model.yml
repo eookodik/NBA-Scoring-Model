@@ -1,0 +1,99 @@
+name: NBA Model
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/nba-model.yml"
+      - "collect.py"
+      - "model.py"
+      - "fanduel_slate.csv"
+  schedule:
+    - cron: "23 10 * * *"
+      timezone: "America/New_York"
+  workflow_dispatch:
+    inputs:
+      through_date:
+        description: "Optional last slate date in ET (YYYY-MM-DD)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nba-model-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh NBA data and run audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NBA_SEASON: "2027"
+      NBA_START: "2026-10-20"
+      NBA_THROUGH_DATE: ${{ inputs.through_date }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set audit dates
+        id: dates
+        run: |
+          python3 - <<'PY'
+          import os
+          from datetime import date, datetime, timedelta
+          from zoneinfo import ZoneInfo
+
+          today = datetime.now(ZoneInfo("America/New_York")).date()
+          start = date.fromisoformat(os.environ["NBA_START"])
+          end = date.fromisoformat(os.environ.get("NBA_THROUGH_DATE") or today.isoformat())
+          if not start <= end <= today:
+              raise SystemExit(f"Select a date between {start} and {today} ET.")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"end={end}", file=output)
+              print(f"refresh={max(start, end - timedelta(days=2))}", file=output)
+          PY
+
+      - name: Restore ESPN response cache
+        uses: actions/cache@v4
+        with:
+          path: cache
+          key: nba-espn-v1-${{ env.NBA_SEASON }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nba-espn-v1-${{ env.NBA_SEASON }}-
+
+      - name: Collect ESPN scores, boxes and archived lines
+        env:
+          NBA_END: ${{ steps.dates.outputs.end }}
+          NBA_REFRESH: ${{ steps.dates.outputs.refresh }}
+        run: |
+          mkdir -p nba-output
+          python3 collect.py --season "$NBA_SEASON" --start "$NBA_START" \
+            --end "$NBA_END" --refresh-from "$NBA_REFRESH" --output nba-output/games.csv
+
+      - name: Forecast and grade game totals
+        run: |
+          python3 model.py --games nba-output/games.csv --out nba-output/reports
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          metrics = json.loads(Path("nba-output/reports/metrics.json").read_text())
+          if not metrics["finals"]:
+              raise SystemExit("ESPN returned zero completed games in the requested window.")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("## NBA model audit", file=summary)
+              print(f"- Completed games: {metrics['finals']}", file=summary)
+              print(f"- Complete box scores: {metrics['box_scores']}", file=summary)
+              print(f"- Pace-and-efficiency forecasts: {metrics['efficiency_ready']['games']}", file=summary)
+              print("- Download NBA-Model-Reports for games, projections, and grading.", file=summary)
+          PY
+
+      - name: Publish NBA reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: NBA-Model-Reports
+          path: nba-output/
+          if-no-files-found: error
+          retention-days: 30
