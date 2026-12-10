@@ -12,7 +12,7 @@ ALT_DEFAULT = -170
 LEDGER_FIELDS = (
     "game_id", "tip_et", "away", "home", "main_capture_utc", "main_line", "main_price", "main_price_source",
     "main_p_win", "main_p_push", "alt_line", "alt_price", "alt_capture_utc", "alt_quote_source",
-    "alt_p_win", "alt_p_push", "actual_total", "injury_adjusted",
+    "alt_p_win", "alt_p_push", "actual_total", "injury_adjusted", "alt_paper_price", "alt_paper_price_source",
 )
 
 
@@ -85,7 +85,7 @@ def historical_comparison(rows):
     return compare(sample)
 
 
-def update_ledger(prior, forecasts, log_date, *, as_of=None, under=False):
+def update_ledger(prior, forecasts, log_date, *, as_of=None, under=False, allow_new=True):
     as_of = as_of or datetime.now(timezone.utc)
     frozen = {r["game_id"]: dict(r, injury_adjusted=r.get("injury_adjusted") or "Unknown") for r in prior}
     if len(frozen) != len(prior):
@@ -95,7 +95,7 @@ def update_ledger(prior, forecasts, log_date, *, as_of=None, under=False):
         key = row["game_id"]
         recorded = frozen.get(key)
         snap = row["dk_main_captured_utc"]
-        if (recorded is None and row["forecast_date_et"] == log_date.isoformat() and row[qualifier]
+        if (allow_new and recorded is None and row["forecast_date_et"] == log_date.isoformat() and row[qualifier]
                 and row["dk_line_type"] == "PREGAME_SNAPSHOT" and snap
                 and instant(snap) <= as_of < instant(row["tip_et"]) and row["actual_total"] is None):
             recorded = dict(game_id=key, tip_et=row["tip_et"], away=row["away"], home=row["home"], main_capture_utc=snap,
@@ -106,7 +106,9 @@ def update_ledger(prior, forecasts, log_date, *, as_of=None, under=False):
                             alt_price=None, alt_capture_utc=None, alt_quote_source=None,
                             alt_p_win=row["ff_under_buy_up"] if under else row["roi_alt_p_win"],
                             alt_p_push=row["under_buy_up_p_push"] if under else row["roi_alt_p_push"],
-                            actual_total=None, injury_adjusted=row["injury_adjusted"])
+                            actual_total=None, injury_adjusted=row["injury_adjusted"],
+                            alt_paper_price=None if under else row.get("dk_paper_alt_price"),
+                            alt_paper_price_source=None if under else row.get("dk_paper_alt_price_source"))
             frozen[key] = recorded
         if recorded is None:
             continue
@@ -119,9 +121,9 @@ def update_ledger(prior, forecasts, log_date, *, as_of=None, under=False):
     return sorted(frozen.values(), key=lambda r: (instant(r["tip_et"]), r["game_id"]))
 
 
-def save_live(path, prior_path, rows, log_date, *, under=False):
+def save_live(path, prior_path, rows, log_date, *, under=False, allow_new=True):
     prior = read_csv(prior_path) if prior_path is not None and prior_path.exists() else []
-    ledger = update_ledger(prior, rows, log_date, under=under)
+    ledger = update_ledger(prior, rows, log_date, under=under, allow_new=allow_new)
     with Path(path).open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=LEDGER_FIELDS)
         writer.writeheader()

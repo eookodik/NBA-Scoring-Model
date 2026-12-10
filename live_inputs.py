@@ -1,0 +1,189 @@
+"""ESPN pregame injuries, season player rates and scheduled slate check."""
+
+import argparse
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import sys
+import tempfile
+
+from collect import API, fetch, pregame_dk, scoreboard
+from model import ET, instant, number
+
+
+def gate(tips, now):
+    first = min(tips, default=None)
+    return first is not None and 20 <= (first - now).total_seconds() / 60 <= 45
+
+
+def player_rates(games, cache, today, cutoff):
+    totals = defaultdict(lambda: [0, 0., 0])
+    for game in games:
+        if not game["home_points"] or instant(game["tip_utc"]).astimezone(ET).date() >= today:
+            continue
+        path = cache / "boxes" / f"{game['game_id']}.json"
+        if not path.exists():
+            continue
+        payload = json.loads(path.read_bytes())
+        final = next((play.get("wallclock") for play in reversed(payload.get("plays", []))
+                      if play.get("text") == "End of Game" and play.get("wallclock")), None)
+        if not final or instant(final) >= cutoff:
+            continue
+        for team in payload["boxscore"].get("players", []):
+            for group in team["statistics"]:
+                labels = group.get("keys", [])
+                if "points" not in labels or "minutes" not in labels:
+                    continue
+                min_index, pts_index = labels.index("minutes"), labels.index("points")
+                for athlete in group["athletes"]:
+                    stats = athlete.get("stats", [])
+                    if athlete.get("didNotPlay") or len(stats) <= max(min_index, pts_index):
+                        continue
+                    raw_minutes = stats[min_index]
+                    try:
+                        if ":" in raw_minutes:
+                            minutes, seconds = map(int, raw_minutes.split(":"))
+                            minutes += seconds / 60
+                        else:
+                            minutes = float(raw_minutes)
+                        points = int(stats[pts_index])
+                    except (TypeError, ValueError):
+                        continue
+                    # Zero can be a rounded-down appearance in ESPN's player box.
+                    entry = totals[str(athlete["athlete"]["id"])]
+                    entry[0] += points
+                    entry[1] += minutes
+                    entry[2] += 1
+    return {key: (points / games_played, minutes / games_played, games_played)
+            for key, (points, minutes, games_played) in totals.items()}
+
+
+def penalty(ppg, status):
+    full = 2.5 if ppg >= 20 else 1.5 if ppg >= 14 else .75 if ppg >= 10 else 0
+    return full if status == "Out" else full / 2
+
+
+def injury_override(payload, comp, rates, capture, game_id, order):
+    source = f"{API}/summary?event={game_id}"
+    if not isinstance(payload.get("injuries"), list):
+        return dict(injury_auto_status="UNAVAILABLE")
+    sides = {str(r["team"]["id"]): r["homeAway"] for r in comp["competitors"]}
+    adjustments = {"home": 0., "away": 0.}
+    latest = {}
+    notes = []
+    for team in payload["injuries"]:
+        side = sides.get(str(team["team"]["id"]))
+        if not side:
+            continue
+        for injury in team.get("injuries", []):
+            athlete = injury["athlete"]
+            key = (side, str(athlete["id"]))
+            stamp = instant(injury["date"]) if injury.get("date") else capture
+            previous = latest.get(key)
+            if stamp <= capture and (previous is None or stamp > previous[0]):
+                latest[key] = (stamp, injury)
+    for (side, player_id), (_, injury) in latest.items():
+        status = str(injury.get("status", "")).strip().title()
+        if status not in {"Out", "Doubtful"}:
+            continue
+        athlete = injury["athlete"]
+        label = athlete.get("displayName") or athlete.get("fullName") or player_id
+        if player_id not in rates:
+            notes.append(f"{side} {label}: {status}, no prior player box rate")
+            continue
+        ppg, mpg, games_played = rates[player_id]
+        points = penalty(ppg, status)
+        adjustments[side] -= points
+        notes.append(f"{side} {label}: {status}, {ppg:.1f} PPG, {mpg:.1f} MPG, {games_played} GP, −{points:g} pts")
+    detail = " | ".join(notes) or "No Out/Doubtful players listed by ESPN"
+    return dict(slate_order=str(order), injury_review="Adjusted" if any(adjustments.values()) else "Clear",
+                injury_review_utc=capture.isoformat(), injury_source=f"ESPN {source} | {detail}",
+                away_points_adj=str(adjustments["away"]), home_points_adj=str(adjustments["home"]),
+                injury_auto_status="ESPN_REVIEWED")
+
+
+def exact_dk_alt(payload, target, capture, game_id):
+    if target is None:
+        return None
+    # Require a separately identified alternate market from DraftKings.
+    for book in payload.get("pickcenter", []):
+        if book.get("provider", {}).get("name") != "DraftKings":
+            continue
+        for market in book.get("alternateTotals", []):
+            over = market.get("over", {})
+            raw = over.get("line")
+            price = over.get("odds")
+            try:
+                line = float(str(raw).lstrip("oO"))
+                price = int(str(price))
+            except (ValueError, TypeError):
+                continue
+            if line == target and abs(price) >= 100:
+                return dict(game_id=game_id, captured_utc=capture.isoformat(),
+                            source=f"ESPN DraftKings alternate market {API}/summary?event={game_id}",
+                            dk_alt_over_line=str(line), dk_alt_over_price=str(price), placed_stake="")
+    return None
+
+
+def load_live_inputs(games, cache, today):
+    now = datetime.now(timezone.utc)
+    slate = [g for g in games if instant(g["tip_utc"]).astimezone(ET).date() == today]
+    first = min((instant(g["tip_utc"]) for g in slate), default=None)
+    pending = [g for g in slate if not g["home_points"] and instant(g["tip_utc"]) > now]
+    in_window = first is not None and 0 < (first - now).total_seconds() <= 45 * 60
+    if not pending:
+        return {}, {}, in_window
+    rates = player_rates(games, cache, today, now)
+
+    def refresh(item):
+        order, game = item
+        key = game["game_id"]
+        game["injury_auto_status"] = "UNAVAILABLE"
+        game["auto_pregame"] = True
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                data = fetch(f"summary?event={key}", Path(tmp) / "summary.json")
+            capture = datetime.now(timezone.utc)
+            comp = data["header"]["competitions"][0]
+            if str(comp["id"]) != key or capture >= instant(game["tip_utc"]):
+                return key, {}, None
+            if comp["status"]["type"]["name"] != "STATUS_SCHEDULED":
+                return key, {}, None
+            market = pregame_dk(dict(comp, odds=data.get("pickcenter", [])), game["tip_utc"], capture.isoformat())
+            if market.get("dk_pregame_current") is not None:
+                game.update({key: value for key, value in market.items() if value is not None})
+            current = number(game, "dk_pregame_current")
+            alt = exact_dk_alt(data, current - 3 if current is not None else None, capture, key)
+            injury = injury_override(data, comp, rates, capture, key, order)
+            game["injury_auto_status"] = injury.pop("injury_auto_status")
+            return key, injury, alt
+        except (OSError, KeyError, TypeError, ValueError, IndexError) as err:
+            print(f"Pregame ESPN summary unavailable for {key}: {type(err).__name__}", file=sys.stderr)
+            return key, {}, None
+
+    with ThreadPoolExecutor(max_workers=8) as workers:
+        records = list(workers.map(refresh, enumerate(pending, 1)))
+    return ({key: injury for key, injury, _ in records if injury},
+            {key: alt for key, _, alt in records if alt}, in_window)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--season", type=int, required=True)
+    args = parser.parse_args()
+    now = datetime.now(timezone.utc)
+    today = now.astimezone(ET).date()
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "days").mkdir()
+        events = scoreboard(today, Path(tmp), False)
+    tips = [instant(event["date"]) for event, _ in events
+            if event["season"]["year"] == args.season and event["season"]["type"] == 2
+            and instant(event["date"]).astimezone(ET).date() == today
+            and event["status"]["type"]["name"] not in {"STATUS_POSTPONED", "STATUS_CANCELED"}]
+    print("true" if gate(tips, now) else "false")
+
+
+if __name__ == "__main__":
+    main()

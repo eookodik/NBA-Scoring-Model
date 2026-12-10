@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/nba-model.yml"
+      - "live_inputs.py"
       - "collect.py"
       - "model.py"
       - "roi.py"
@@ -13,6 +14,8 @@ on:
       - "fanduel_slate.csv"
   schedule:
     - cron: "23 10 * * *"
+      timezone: "America/New_York"
+    - cron: "7,22,37,52 9-22 * * *"
       timezone: "America/New_York"
   workflow_dispatch:
     inputs:
@@ -41,7 +44,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check pre-tip schedule window
+        id: gate
+        env:
+          CRON_SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          refresh=true
+          if [ -n "$CRON_SCHEDULE" ] && [ "$CRON_SCHEDULE" != "23 10 * * *" ]; then
+            refresh=$(python3 live_inputs.py --season "$NBA_SEASON")
+          fi
+          echo "refresh=$refresh" >> "$GITHUB_OUTPUT"
+
       - name: Set audit dates
+        if: steps.gate.outputs.refresh == 'true'
         id: dates
         run: |
           python3 - <<'PY'
@@ -60,6 +76,7 @@ jobs:
           PY
 
       - name: Restore ESPN response cache
+        if: steps.gate.outputs.refresh == 'true'
         uses: actions/cache@v4
         with:
           path: cache
@@ -67,6 +84,7 @@ jobs:
           restore-keys: nba-espn-v1-${{ env.NBA_SEASON }}-
 
       - name: Collect ESPN scores, boxes and archived lines
+        if: steps.gate.outputs.refresh == 'true'
         env:
           NBA_END: ${{ steps.dates.outputs.end }}
           NBA_REFRESH: ${{ steps.dates.outputs.refresh }}
@@ -76,6 +94,7 @@ jobs:
             --end "$NBA_END" --refresh-from "$NBA_REFRESH" --output nba-output/games.csv
 
       - name: Forecast and grade game totals
+        if: steps.gate.outputs.refresh == 'true'
         run: |
           python3 model.py --games nba-output/games.csv --out nba-output/reports
           python3 - <<'PY'
@@ -95,6 +114,7 @@ jobs:
           PY
 
       - name: Restore prior live ROI tracker
+        if: steps.gate.outputs.refresh == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -109,12 +129,13 @@ jobs:
           fi
 
       - name: Log Four Factors and DraftKings quotes
+        if: steps.gate.outputs.refresh == 'true'
         env:
           NBA_LOG_DATE: ${{ steps.dates.outputs.end }}
         run: |
           python3 ppp.py --games nba-output/games.csv --boxes nba-output/ppp_boxes.csv \
             --extract-from cache/boxes --dk-alt-quotes dk_alt_quotes.csv --slate fanduel_slate.csv \
-            --rolling-calibration --log-date "$NBA_LOG_DATE" --live-roi \
+            --rolling-calibration --log-date "$NBA_LOG_DATE" --live-roi --auto-pregame \
             --roi-ledger roi-previous/roi_live_ledger.csv --out nba-output/reports/ppp
           python3 - <<'PY'
           import csv
@@ -129,10 +150,14 @@ jobs:
               print(f"- Games: {len(rows)}", file=summary)
               print(f"- Current or closing DraftKings totals: {sum(bool(row['dk_current_or_close']) for row in rows)}", file=summary)
               print(f"- Actual alternate prices recorded: {sum(bool(row['dk_actual_alt_price']) for row in rows)}", file=summary)
+              print(f"- ESPN injury reports reviewed: {sum(row['injury_auto_status'] == 'ESPN_REVIEWED' for row in rows)}", file=summary)
+              print(f"- Games with injury point adjustments: {sum(row['injury_adjusted'] == 'Yes' for row in rows)}", file=summary)
+              print(f"- Assumed −170 paper alternates: {sum(row['dk_paper_alt_price_source'] == 'ASSUMED_-170' for row in rows)}", file=summary)
               print("- Find daily_market_log.csv and the settled-wager audit in NBA-Model-Reports → reports/ppp.", file=summary)
           PY
 
       - name: Publish live ROI tracker
+        if: steps.gate.outputs.refresh == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: NBA-ROI-Ledger
@@ -143,6 +168,7 @@ jobs:
           retention-days: 90
 
       - name: Publish NBA reports
+        if: steps.gate.outputs.refresh == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: NBA-Model-Reports
@@ -151,5 +177,6 @@ jobs:
           retention-days: 30
 
       - name: Show live and historical ROI comparisons
+        if: steps.gate.outputs.refresh == 'true'
         run: |
           cat nba-output/reports/ppp/roi_summary.md >> "$GITHUB_STEP_SUMMARY"

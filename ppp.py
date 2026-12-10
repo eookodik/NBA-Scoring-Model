@@ -10,8 +10,9 @@ from pathlib import Path
 from statistics import mean, NormalDist, stdev
 
 from collect import write_csv
+from live_inputs import load_live_inputs
 from model import ET, grade, instant, number, read_csv, run
-from roi import (compare, comparison_fields, historical_comparison, markdown_table,
+from roi import (ALT_DEFAULT, compare, comparison_fields, historical_comparison, markdown_table,
                  paper_hit_rates, paper_markdown, save_live, select)
 
 FACTORS = ("efg", "tov", "orb", "ftr")
@@ -200,6 +201,8 @@ def market_log(game, base, four, errors, quote):
     under_guardrail = "UNAVAILABLE" if move is None else "BLOCKED" if move >= 1.0 else "PASS"
     blend = OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four if opening is not None else None
     alt_line, alt_price, stake = (number(quote, key) for key in ("dk_alt_over_line", "dk_alt_over_price", "placed_stake"))
+    paper_alt_quote = alt_price if alt_line == buy_down else None
+    paper_price = (paper_alt_quote if paper_alt_quote is not None else ALT_DEFAULT) if game.get("auto_pregame") and buy_down is not None else None
     alt_result = grade(actual, alt_line)
     alt_break_even = break_even(alt_price)
     ff_errors = errors["four_factors"]
@@ -235,6 +238,9 @@ def market_log(game, base, four, errors, quote):
         market_blend_over_standard=probability(blend, line, errors["open_anchored"]),
         market_blend_over_buy_down=probability(blend, buy_down, errors["open_anchored"]),
         dk_actual_alt_line=alt_line, dk_actual_alt_price=alt_price, dk_alt_break_even=alt_break_even,
+        dk_paper_alt_line=buy_down if paper_price is not None else None, dk_paper_alt_price=paper_price,
+        dk_paper_alt_price_source=("VERIFIED_DK" if paper_alt_quote is not None else "ASSUMED_-170")
+        if paper_price is not None else None,
         dk_alt_capture_utc=quote.get("captured_utc"), dk_alt_source=quote.get("source"),
         ff_over_actual_alt=alt_win, ff_over_actual_alt_given_no_push=alt_comparison,
         ff_alt_edge_vs_break_even=alt_comparison - alt_break_even if alt_comparison is not None and alt_break_even is not None else None,
@@ -310,7 +316,8 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                        stats_cutoff_utc=cutoff.isoformat(), away=away, home=home, away_actual=base["away_final"],
                        home_actual=base["home_final"], actual_total=actual, pace=base["pace"],
                        away_b2b=base["away_back_to_back"], home_b2b=base["home_back_to_back"],
-                       injury_review=base["injury_review"],
+                       injury_review=base["injury_review"], injury_source=base["injury_source"],
+                       injury_review_utc=base["injury_review_utc"], injury_auto_status=game.get("injury_auto_status"),
                        injury_adjusted="Yes" if base["away_adjustment"] or base["home_adjustment"] else "No",
                        away_injury_adjustment=base["away_adjustment"],
                        home_injury_adjustment=base["home_adjustment"], v1_away=base["away_forecast"],
@@ -440,6 +447,9 @@ def write_daily_log(path, rows, log_date):
               "dk_actual_alt_line", "dk_actual_alt_price", "dk_alt_break_even", "dk_alt_capture_utc", "dk_alt_source",
               "ff_over_actual_alt", "ff_over_actual_alt_given_no_push", "ff_alt_edge_vs_break_even",
               "dk_actual_alt_result", "placed_stake", "settled_profit", "roi_qualifies", "injury_adjusted",
+              "injury_review", "injury_source", "injury_review_utc", "injury_auto_status",
+              "away_injury_adjustment", "home_injury_adjustment",
+              "dk_paper_alt_line", "dk_paper_alt_price", "dk_paper_alt_price_source",
               "dk_under_buy_up", "under_guardrail_status", "ff_under_standard", "ff_under_buy_up",
               "market_blend_under_buy_up", "under_paper_qualifies",
               "roi_main_price", "roi_main_price_source", "roi_main_break_even", "roi_main_ev",
@@ -567,6 +577,8 @@ def main():
     parser.add_argument("--log-date", type=date.fromisoformat, help="Eastern date for the daily market log")
     parser.add_argument("--roi-ledger", type=Path, help="Prior live ROI tracking snapshot, if available")
     parser.add_argument("--live-roi", action="store_true", help="Write the live tracker using --log-date")
+    parser.add_argument("--auto-pregame", action="store_true", help="Refresh today's ESPN injuries and odds before tip")
+    parser.add_argument("--pregame-cache", type=Path, default=Path("cache"))
     parser.add_argument("--rolling-calibration", action="store_true", help="Include earlier post-benchmark finals in daily forecasts")
     parser.add_argument("--out", type=Path, default=Path("reports/ppp"))
     args = parser.parse_args()
@@ -578,6 +590,16 @@ def main():
     boxes = read_csv(args.boxes)
     slate = {r["game_id"]: r for r in read_csv(args.slate)} if args.slate else {}
     quotes = read_alt_quotes(args.dk_alt_quotes, games) if args.dk_alt_quotes else {}
+    allow_new_picks = True
+    if args.auto_pregame:
+        if args.log_date is None:
+            parser.error("--auto-pregame requires --log-date")
+        from datetime import datetime
+        allow_new_picks = False
+        if args.log_date == datetime.now(ET).date():
+            auto_slate, auto_quotes, allow_new_picks = load_live_inputs(games, args.pregame_cache, args.log_date)
+            slate = auto_slate | slate
+            quotes = auto_quotes | quotes
     rows = evaluate(games, boxes, slate, args.benchmark_end, quotes=quotes, rolling_calibration=args.rolling_calibration)
     args.out.mkdir(parents=True, exist_ok=True)
     write_csv(args.out / "walk_forward.csv", rows)
@@ -587,21 +609,24 @@ def main():
     if args.live_roi:
         if args.log_date is None:
             parser.error("--live-roi requires --log-date")
-        over_ledger = save_live(args.out / "roi_live_ledger.csv", args.roi_ledger, rows, args.log_date)
+        over_ledger = save_live(args.out / "roi_live_ledger.csv", args.roi_ledger, rows, args.log_date, allow_new=allow_new_picks)
         under_prior = args.roi_ledger.with_name("under_live_ledger.csv") if args.roi_ledger else None
-        under_ledger = save_live(args.out / "under_live_ledger.csv", under_prior, rows, args.log_date, under=True)
+        under_ledger = save_live(args.out / "under_live_ledger.csv", under_prior, rows, args.log_date, under=True, allow_new=allow_new_picks)
         live = compare(over_ledger)
         paper_over, paper_under = paper_hit_rates(over_ledger), paper_hit_rates(under_ledger, under=True)
+        priced_paper = compare([dict(r, alt_price=r.get("alt_paper_price") or r.get("alt_price")) for r in over_ledger])
         metrics["roi_live_comparison"] = live
+        metrics["roi_live_assumed_price_comparison"] = priced_paper
         metrics["paper_hit_rates"] = dict(over=paper_over, under=paper_under)
         notes = (
             "Live results use one paper unit at the first qualifying pre-tip main quote. "
             "A missing main price uses −110. Only a verified price at the frozen alternate target "
-            "enters alternate settlement. Display-only −170 estimates are excluded. "
+            "enters verified alternate settlement. The separate paper-price table can use assumed −170. "
             "The earlier settled-wager audit tracks actual stakes separately.\n"
         )
         (args.out / "roi_summary.md").write_text(
             markdown_table("Live ROI comparison", live) + "\n" + notes + "\n"
+            + markdown_table("Live paper-price comparison (alternate −170 when assumed)", priced_paper) + "\n"
             + paper_markdown(paper_over, paper_under) + "\n"
             + markdown_table("262-game backtest at fixed prices (−110 main / −170 buy-down)",
                              metrics["roi_backtest_comparison"]),
