@@ -42,7 +42,7 @@ def grade(actual, threshold):
     return "W" if actual > threshold else "L" if actual < threshold else "P"
 
 
-def forecast(game, history, baseline, injury):
+def forecast(game, history, baseline, injury, include_baseline_sides=False):
     league_ppg, league_eff, league_pace, league_ot = baseline
     home_history, away_history = history[game["home"]], history[game["away"]]
     tip = instant(game["tip_utc"]).astimezone(ET)
@@ -83,7 +83,8 @@ def forecast(game, history, baseline, injury):
     else:
         home, away = cross_home, cross_away
         variant = "Score fallback"
-    return dict(version=VERSION, input_cutoff_et=f"{tip.date()} 00:00 ET", variant=variant,
+    baseline_sides = dict(baseline_away=cross_away, baseline_home=cross_home) if include_baseline_sides else {}
+    return dict(**baseline_sides, version=VERSION, input_cutoff_et=f"{tip.date()} 00:00 ET", variant=variant,
                 prior_away_games=len(away_history), prior_home_games=len(home_history),
                 prior_away_boxes=away_n, prior_home_boxes=home_n, away_back_to_back=int(away_b2b),
                 home_back_to_back=int(home_b2b), away_adjustment=away_adjust, home_adjustment=home_adjust,
@@ -133,7 +134,7 @@ def odds_fields(game, projection, line, actual):
                 edge_both_vs_verified_alt=None if edge is None else round(edge, 2), status=status, reason=reason)
 
 
-def run(games, slate):
+def run(games, slate, *, include_baseline_sides=False):
     history = defaultdict(list)
     totals, ratings, paces, overtime = [], [], [], []
     by_day = defaultdict(list)
@@ -157,7 +158,7 @@ def run(games, slate):
                     raise ValueError(f"{game['game_id']} needs a source and pre-tip {timestamp}")
             away, home = (number(game, key) for key in ("away_points", "home_points"))
             actual = None if away is None or home is None else away+home
-            pred = forecast(game, history, baseline, override)
+            pred = forecast(game, history, baseline, override, include_baseline_sides)
             row = dict(game_id=game["game_id"], tip_et=tip.astimezone(ET).isoformat(timespec="minutes"),
                        away=game["away"], home=game["home"], **pred,
                        **odds_fields(game, pred, override, actual), away_final=away, home_final=home,

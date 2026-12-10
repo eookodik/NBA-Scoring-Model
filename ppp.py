@@ -1,0 +1,249 @@
+"""Walk-forward NBA Four Factors research model and paired benchmark audit."""
+
+import argparse
+from collections import defaultdict
+from datetime import date
+import json
+from pathlib import Path
+from statistics import mean, NormalDist, stdev
+
+from collect import write_csv
+from model import ET, grade, instant, number, read_csv, run
+
+FACTORS = ("efg", "tov", "orb", "ftr")
+MIN_CALIBRATION_GAMES = 30
+OVER_SCREEN = .55
+FOUR_FACTORS_WEIGHT = .60
+STARTING_FACTORS = (.54, .13, .25, .24)
+RATING_COLUMNS = ("baseline", "v1", "four_factors", "ensemble")
+
+
+def extract_boxes(games, path):
+    """Build compact sourced inputs from final ESPN summaries cached by collect.py."""
+    boxes = []
+    for game in games:
+        if not game["home_points"]:
+            continue
+        summary = json.loads((path / f"{game['game_id']}.json").read_bytes())
+        finished = next(
+            play["wallclock"] for play in reversed(summary["plays"])
+            if play.get("text") == "End of Game" and play.get("wallclock")
+        )
+        teams = {team["homeAway"]: team for team in summary["boxscore"]["teams"]}
+        stats = {
+            side: {item["name"]: item["displayValue"] for item in team["statistics"]}
+            for side, team in teams.items()
+        }
+        for side, other in (("away", "home"), ("home", "away")):
+            team, opponent = stats[side], stats[other]
+            fgm, fga = map(int, team["fieldGoalsMade-fieldGoalsAttempted"].split("-"))
+            threes = int(team["threePointFieldGoalsMade-threePointFieldGoalsAttempted"].split("-")[0])
+            ftm, fta = map(int, team["freeThrowsMade-freeThrowsAttempted"].split("-"))
+            orb = int(team["offensiveRebounds"])
+            drb = int(opponent["defensiveRebounds"])
+            tov = int(team["totalTurnovers"])
+            boxes.append(dict(game_id=game["game_id"], side=side, final_utc=finished, fgm=fgm, fga=fga,
+                              threes=threes, ftm=ftm, fta=fta, orb=orb, opp_drb=drb, tov=tov))
+    return boxes
+
+
+def factors(row):
+    fgm, fga, threes, ftm, fta, orb, drb, tov = (
+        int(row[key]) for key in ("fgm", "fga", "threes", "ftm", "fta", "orb", "opp_drb", "tov")
+    )
+    estimated_possessions = fga + .44 * fta - orb + tov
+    return ((fgm + .5 * threes) / fga, tov / estimated_possessions, orb / (orb + drb), fta / fga), ftm, fta
+
+
+def shrunk_profile(observations, league):
+    recent = list(reversed(observations[-7:]))
+    weights = [.5 ** (lag / 3) for lag in range(len(recent))]
+    profile = []
+    for index, prior in enumerate(league):
+        season = (sum(row[index] for row in observations) + 6 * prior) / (len(observations) + 6)
+        ewma = (sum(w * row[index] for w, row in zip(weights, recent)) + 2 * prior) / (sum(weights) + 2)
+        profile.append(.60 * season + .40 * ewma)
+    return profile
+
+
+def factor_ppp(profile, ft_pct):
+    efg, tov, orb, ftr = profile
+    # Translate eFG to an approximate FG percentage using a fixed three-point scoring uplift.
+    fg_pct = efg - .06
+    return (1 - tov) * (2 * efg + ft_pct * ftr) / (1 + .44 * ftr - orb * (1 - fg_pct))
+
+
+def projected_score(attack, defense, league, ft_pct, league_ppp, pace, b2b, venue, adjustment, ot):
+    # Each offense and opposing defense contributes its deviation from the league.
+    matchup = tuple(
+        center + .75 * (own - center + allowed - center)
+        for own, allowed, center in zip(attack, defense, league)
+    )
+    ppp = league_ppp + factor_ppp(matchup, ft_pct) - factor_ppp(league, ft_pct) - .006 * b2b
+    return ppp * pace + venue + adjustment + ot / 2, ppp, matchup
+
+
+def probability(forecast, line, errors):
+    if line is None or len(errors) < MIN_CALIBRATION_GAMES:
+        return None
+    spread = stdev(errors)
+    if spread <= 0:
+        return None
+    return 1 - NormalDist(mean(errors), spread).cdf(line - forecast)
+
+
+def evaluate(games, boxes, overrides, benchmark_end):
+    v1, _ = run(games, overrides, include_baseline_sides=True)
+    reference = {row["game_id"]: row for row in v1}
+    indexed_boxes = {(row["game_id"], row["side"]): row for row in boxes}
+    if len(indexed_boxes) != len(boxes):
+        raise ValueError("Duplicate Four Factors game/side input")
+    history = defaultdict(list)
+    league_observations, ot_history = [], []
+    league_points = league_possessions = ftm_total = fta_total = 0
+    errors = {key: [] for key in RATING_COLUMNS}
+    days = defaultdict(list)
+    latest_final = None
+    rows = []
+    for game in sorted(games, key=lambda row: (instant(row["tip_utc"]), row["game_id"])):
+        days[instant(game["tip_utc"]).astimezone(ET).date()].append(game)
+
+    for day, daily in sorted(days.items()):
+        cutoff = min(instant(game["tip_utc"]) for game in daily)
+        if latest_final is not None and latest_final >= cutoff:
+            raise ValueError(f"A prior-date final was unavailable at the {day} forecast cutoff")
+        league = tuple(mean(row[index] for row in league_observations) for index in range(4)) if league_observations else STARTING_FACTORS
+        league_ppp = league_points / league_possessions if league_possessions else 1.12
+        ft_pct = ftm_total / fta_total if fta_total else .78
+        ot = (sum(ot_history) + 30 * 1.2) / (len(ot_history) + 30)
+        day_results = []
+        for game in daily:
+            game_id = game["game_id"]
+            base = reference[game_id]
+            if base["variant"] != "Pace × efficiency":
+                continue
+            away, home = game["away"], game["home"]
+            keys = (("away", away, home, -1.1), ("home", home, away, 1.1))
+            side_results = {}
+            for side, team, opponent, venue in keys:
+                attack = shrunk_profile(history[team, "offense"], league)
+                defense = shrunk_profile(history[opponent, "defense"], league)
+                side_results[side] = projected_score(
+                    attack, defense, league, ft_pct, league_ppp, base["pace"],
+                    base[f"{side}_back_to_back"], 0 if game["neutral"] == "1" else venue,
+                    base[f"{side}_adjustment"], ot,
+                )
+            af, hf = (side_results[s][0] for s in ("away", "home"))
+            four = af + hf
+            simple = base["efficiency_cross_check"]
+            ensemble = FOUR_FACTORS_WEIGHT * four + (1 - FOUR_FACTORS_WEIGHT) * simple
+            close = base["archived_close"]
+            target = close - 3 if close is not None else None
+            actual = base["actual_total"]
+            row = dict(game_id=game_id, tip_et=base["tip_et"], forecast_date_et=str(day),
+                       stats_cutoff_utc=cutoff.isoformat(), away=away, home=home, away_actual=base["away_final"],
+                       home_actual=base["home_final"], actual_total=actual, pace=base["pace"],
+                       away_b2b=base["away_back_to_back"], home_b2b=base["home_back_to_back"],
+                       injury_review=base["injury_review"], away_injury_adjustment=base["away_adjustment"],
+                       home_injury_adjustment=base["home_adjustment"], v1_away=base["away_forecast"],
+                       v1_home=base["home_forecast"], baseline_away=round(base["baseline_away"], 3),
+                       baseline_home=round(base["baseline_home"], 3),
+                       ensemble_away=round(FOUR_FACTORS_WEIGHT * af + (1 - FOUR_FACTORS_WEIGHT) * base["baseline_away"], 3),
+                       ensemble_home=round(FOUR_FACTORS_WEIGHT * hf + (1 - FOUR_FACTORS_WEIGHT) * base["baseline_home"], 3),
+                       four_factors_away=round(af, 3), four_factors_home=round(hf, 3),
+                       away_ppp=round(side_results["away"][1], 4), home_ppp=round(side_results["home"][1], 4),
+                       baseline=simple, v1=base["model_total"], four_factors=round(four, 3),
+                       ensemble=round(ensemble, 3), archived_book=base["archived_book"],
+                       close=close, buy_down_target=target, buy_down_result=grade(actual, target),
+                       prior_calibration_games=len(errors["ensemble"]))
+            for side in ("away", "home"):
+                for key, value in zip(FACTORS, side_results[side][2]):
+                    row[f"{side}_matchup_{key}"] = round(value, 5)
+            for key in RATING_COLUMNS:
+                row[f"{key}_probability"] = probability(row[key], target, errors[key])
+            rows.append(row)
+            day_results.append(row)
+
+        for row in day_results:
+            if row["actual_total"] is not None and day <= benchmark_end:
+                for key in RATING_COLUMNS:
+                    errors[key].append(row["actual_total"] - row[key])
+        for game in daily:
+            if not game["home_points"]:
+                continue
+            away, home = game["away"], game["home"]
+            for side, team, opponent in (("away", away, home), ("home", home, away)):
+                raw = indexed_boxes[game["game_id"], side]
+                finished = instant(raw["final_utc"])
+                if finished <= instant(game["tip_utc"]):
+                    raise ValueError(f"Invalid final timestamp for {game['game_id']}")
+                latest_final = max(latest_final, finished) if latest_final else finished
+                values, ftm, fta = factors(raw)
+                history[team, "offense"].append(values)
+                history[opponent, "defense"].append(values)
+                league_observations.append(values)
+                ftm_total += ftm
+                fta_total += fta
+            league_points += int(game["away_points"]) + int(game["home_points"])
+            league_possessions += 2 * float(game["possessions"])
+            ot_history.append(number(game, "ot_points") or 0)
+    return rows
+
+
+def review(rows, benchmark_end):
+    benchmark = [row for row in rows if date.fromisoformat(row["tip_et"][:10]) <= benchmark_end
+                 and row["actual_total"] is not None and row["close"] is not None]
+    result = dict(games=len(benchmark), through=str(benchmark_end),
+                  unconditional_buy_down_wlp=[sum(r["buy_down_result"] == k for r in benchmark) for k in "WLP"])
+    result["mae"] = {
+        key: mean(abs(r[key] - r["actual_total"]) for r in benchmark)
+        for key in (*RATING_COLUMNS, "close")
+    }
+    result["team_score_mae"] = {
+        key: mean(abs(r[f"{key}_{side}"] - r[f"{side}_actual"]) for r in benchmark for side in ("away", "home"))
+        for key in RATING_COLUMNS
+    }
+    result["probabilities"] = {}
+    for key in RATING_COLUMNS:
+        probability_key = f"{key}_probability"
+        sample = [r for r in benchmark if r[probability_key] is not None and r["buy_down_result"] in {"W", "L"}]
+        selected = [r for r in sample if r[probability_key] >= OVER_SCREEN]
+        calibration = []
+        for low, high in ((0, .45), (.45, .55), (.55, .65), (.65, 1.01)):
+            group = [r for r in sample if low <= r[probability_key] < high]
+            if group:
+                calibration.append(dict(low=low, high=min(1, high), count=len(group),
+                                        predicted=mean(r[probability_key] for r in group),
+                                        hit_rate=mean(r["buy_down_result"] == "W" for r in group)))
+        result["probabilities"][key] = dict(
+            games=len(sample), mean_forecast=mean(r[probability_key] for r in sample),
+            hit_rate=mean(r["buy_down_result"] == "W" for r in sample),
+            brier=mean((r[probability_key] - (r["buy_down_result"] == "W")) ** 2 for r in sample),
+            selected_wl=[sum(r["buy_down_result"] == k for r in selected) for k in "WL"],
+            calibration=calibration,
+        )
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--games", default="ppp_games.csv")
+    parser.add_argument("--boxes", default="ppp_boxes.csv")
+    parser.add_argument("--extract-from", type=Path, help="Extract boxes from ESPN summary cache")
+    parser.add_argument("--slate", help="Optional V1-format slate with pre-tip injury review and point adjustments")
+    parser.add_argument("--benchmark-end", type=date.fromisoformat, default=date(2026, 12, 7))
+    parser.add_argument("--out", type=Path, default=Path("reports/ppp"))
+    args = parser.parse_args()
+    games = read_csv(args.games)
+    if args.extract_from:
+        write_csv(args.boxes, extract_boxes(games, args.extract_from))
+    boxes = read_csv(args.boxes)
+    slate = {r["game_id"]: r for r in read_csv(args.slate)} if args.slate else {}
+    rows = evaluate(games, boxes, slate, args.benchmark_end)
+    args.out.mkdir(parents=True, exist_ok=True)
+    write_csv(args.out / "walk_forward.csv", rows)
+    (args.out / "metrics.json").write_text(json.dumps(review(rows, args.benchmark_end), indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()
