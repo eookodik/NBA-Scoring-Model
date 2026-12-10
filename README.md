@@ -54,7 +54,7 @@ The 10-point projected-margin group is a pregame diagnostic. The 15-point actual
 
 ## Four Factors PPP backtest
 
-Run `python3 ppp.py` from the repo root to reproduce the 262-game benchmark through December 7 and the separate December 8 forecasts. Inputs are `ppp_games.csv` and `ppp_boxes.csv`. The latter contains final ESPN box totals and end-of-game timestamps. To regenerate it after running the collector for a new end date, use `python3 ppp.py --games path/to/games.csv --boxes path/to/boxes.csv --extract-from cache/boxes`. Outputs are in `reports/ppp/`. The production workflow continues to run V1.
+Run `python3 ppp.py` from the repo root to reproduce the 262-game benchmark through December 7 and the separate December 8 forecasts. Inputs are `ppp_games.csv` and `ppp_boxes.csv`. The latter contains final ESPN box totals and end-of-game timestamps. To regenerate it after running the collector for a new end date, use `python3 ppp.py --games path/to/games.csv --boxes path/to/boxes.csv --extract-from cache/boxes`. Outputs are in `reports/ppp/`. The existing V1 forecast remains in the workflow alongside the Four Factors market log.
 
 The four inputs are eFG% = (FGM + 0.5 × 3PM) / FGA, TOV% = turnovers / estimated possessions, ORB% = ORB / (ORB + opposing DRB), and FTr = FTA / FGA. Each team’s offense and opposing defensive allowance use 60% season-to-date and 40% seven-game EWMA with a three-game half-life. Season and recent profiles shrink toward the prior league baseline with six and two games of prior weight, respectively. Matchup rates apply 75% of the sum of the offensive and opposing defensive deviations from league average. The scoring formula estimates PPP from the four rates and prior league free-throw accuracy, anchoring the matchup differential to observed league PPP. It approximates FG% as eFG% minus 0.06 for the rebound term.
 
@@ -79,3 +79,11 @@ To evaluate the user-supplied Spurs–Grizzlies market as a held-out scenario wi
 ```bash
 python3 ppp.py --holdout-market 401937080 219.5 217.5 --out reports/ppp-scenario
 ```
+
+### Combined filter and daily market log
+
+The combined filter applies the 55% Four Factors wide-spread threshold and the late anti-steam guardrail, then requires the original-spread 75/25 blend to be at least 52% on the same buy-down target. The metrics also show a sensitivity with the wider blend distribution. Brier scores are reported both on games eligible before the Four Factors threshold and on selected games.
+
+GitHub Actions writes `reports/ppp/daily_market_log.csv` inside the NBA-Model-Reports artifact. ESPN supplies the quoted DraftKings open, latest pregame total, and standard Over price when available. Scheduled games are labeled PREGAME_SNAPSHOT. The archived closing line appears after the final is collected. The movement guardrail reflects the latest available line and can change before tip. The log includes both models' Over probabilities at the quoted main line and its three-point buy-down. Live residual calibration updates only after earlier-date finals. The December 7 benchmark stays fixed.
+
+Record one observed, pre-tip DraftKings alternate Over per game in `dk_alt_quotes.csv`, using its game ID, exact alternate total, American price, timestamp with offset, and a source. Enter `placed_stake` only for a wager actually placed at that quote. The feed provides standard prices and does not supply verified live alternate prices. Until entered, the alternate price and its break-even stay blank. American break-even is 52.38% at -110, 61.54% at -160, and 64.91% at -185. For a whole-number alternate, the comparison conditions the model probability on a non-push. The full market ledger and metrics grade the recorded alternate separately. Realized ROI uses settled profit divided by actual settled stakes, with zero profit on pushes.

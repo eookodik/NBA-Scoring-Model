@@ -2,7 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import gzip
 import json
 from pathlib import Path
@@ -35,7 +35,8 @@ def scoreboard(day, cache, refresh):
     if refresh and path.exists():
         path.unlink()
     data = fetch(f"scoreboard?dates={day:%Y%m%d}", path)
-    return data["events"]
+    captured = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()
+    return [(event, captured) for event in data["events"]]
 
 
 def total_at(odds, point):
@@ -50,7 +51,22 @@ def parse_box(team):
     return fga + .44 * fta - int(stats["offensiveRebounds"]) + int(stats["totalTurnovers"])
 
 
-def extract(event, cache):
+def pregame_dk(competition, tip, captured):
+    if competition["status"]["type"]["name"] != "STATUS_SCHEDULED":
+        return {}
+    if datetime.fromisoformat(captured) >= datetime.fromisoformat(tip.replace("Z", "+00:00")):
+        return {}
+    book = next((r for r in competition.get("odds", []) if r.get("provider", {}).get("name") == "DraftKings"), {})
+    over = book.get("total", {}).get("over", {}).get("close", {})
+    current = book.get("overUnder")
+    if current is None:
+        current = total_at(book, "close")
+    price = over.get("odds") if current is not None and current == total_at(book, "close") else None
+    return dict(dk_pregame_open=total_at(book, "open"), dk_pregame_current=current, dk_pregame_main_over_price=price,
+                dk_pregame_capture_utc=captured if current is not None else None)
+
+
+def extract(event, cache, captured):
     comp = event["competitions"][0]
     teams = {team["homeAway"]: team for team in comp["competitors"]}
     home, away = teams["home"], teams["away"]
@@ -60,7 +76,9 @@ def extract(event, cache):
                home=home["team"]["abbreviation"], neutral=int(comp.get("neutralSite", False)),
                source=f"{API}/{summary_endpoint}", away_points=None, home_points=None,
                away_2h=None, home_2h=None, margin_q3=None, periods=None, ot_points=None, possessions=None,
-               archived_book=None, archived_open=None, archived_close=None, box_status="Scheduled")
+               archived_book=None, archived_open=None, archived_close=None, box_status="Scheduled",
+               dk_pregame_open=None, dk_pregame_current=None, dk_pregame_main_over_price=None, dk_pregame_capture_utc=None)
+    row.update(pregame_dk(comp, event["date"], captured))
     if not comp["status"]["type"]["completed"] or comp["status"]["type"]["name"] != "STATUS_FINAL":
         return row
     home_periods, away_periods = ([int(item["value"]) for item in team["linescores"]] for team in (home, away))
@@ -107,10 +125,10 @@ def main():
         futures = [pool.submit(scoreboard, day, args.cache, args.refresh_from is not None and day >= args.refresh_from) for day in days]
         events = {}
         for future in futures:
-            for event in future.result():
+            for event, captured in future.result():
                 if event["season"]["year"] == args.season and event["season"]["type"] == 2:
-                    events[event["id"]] = event
-        rows = list(pool.map(lambda event: extract(event, args.cache), events.values()))
+                    events[event["id"]] = (event, captured)
+        rows = list(pool.map(lambda pair: extract(pair[0], args.cache, pair[1]), events.values()))
     write_csv(args.output, sorted(rows, key=lambda row: (row["tip_utc"], row["game_id"])))
 
 

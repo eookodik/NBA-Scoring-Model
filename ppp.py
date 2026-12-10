@@ -1,10 +1,11 @@
 """Walk-forward NBA Four Factors research model and paired benchmark audit."""
 
 import argparse
+import csv
 from collections import defaultdict
 from datetime import date
 import json
-from math import sqrt
+from math import isfinite, sqrt
 from pathlib import Path
 from statistics import mean, NormalDist, stdev
 
@@ -14,6 +15,7 @@ from model import ET, grade, instant, number, read_csv, run
 FACTORS = ("efg", "tov", "orb", "ftr")
 MIN_CALIBRATION_GAMES = 30
 OVER_SCREEN = .55
+BLEND_SCREEN = .52
 FOUR_FACTORS_WEIGHT = .60
 STARTING_FACTORS = (.54, .13, .25, .24)
 RATING_COLUMNS = ("baseline", "v1", "four_factors", "ensemble")
@@ -135,7 +137,82 @@ def ridge_residual(features, fit):
     return intercept + sum(w * (x - m) / scale for x, m, scale, w in zip(features, centers, scales, weights))
 
 
-def evaluate(games, boxes, overrides, benchmark_end):
+def break_even(price):
+    if price is None:
+        return None
+    if not isfinite(price) or price != int(price) or abs(price) < 100:
+        raise ValueError(f"Invalid American odds: {price}")
+    return (abs(price) if price < 0 else 100) / (abs(price) + 100)
+
+
+def read_alt_quotes(path, games):
+    tips = {r["game_id"]: instant(r["tip_utc"]) for r in games}
+    quotes = {}
+    for row in read_csv(path):
+        key = row["game_id"]
+        # A historical run may end before some independently recorded quotes.
+        if key not in tips:
+            continue
+        if key in quotes or not row["source"].strip() or instant(row["captured_utc"]) >= tips[key]:
+            raise ValueError(f"Duplicate, unsourced or post-tip alternate quote for {key}")
+        line = number(row, "dk_alt_over_line")
+        price = number(row, "dk_alt_over_price")
+        stake = number(row, "placed_stake")
+        if line is None or not 0 < line < 400 or price is None:
+            raise ValueError(f"An exact alternate line and price are required for {key}")
+        break_even(price)
+        if stake is not None and (not isfinite(stake) or stake <= 0):
+            raise ValueError(f"Invalid placed stake for {key}")
+        quotes[key] = row
+    return quotes
+
+
+def market_log(game, base, four, errors, quote):
+    actual = base["actual_total"]
+    archived = base["archived_book"] == "DraftKings"
+    opening = base["archived_open"] if archived else number(game, "dk_pregame_open")
+    line = base["archived_close"] if archived else number(game, "dk_pregame_current")
+    main_price = None if archived else number(game, "dk_pregame_main_over_price")
+    line_type = ("ARCHIVED_CLOSE" if archived else "PREGAME_SNAPSHOT") if line is not None else None
+    move = line - opening if line is not None and opening is not None else None
+    guardrail = "UNAVAILABLE" if move is None else "BLOCKED" if move <= ANTI_STEAM_POINTS else "PASS"
+    buy_down = line - 3 if line is not None else None
+    blend = OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four if opening is not None else None
+    alt_line, alt_price, stake = (number(quote, key) for key in ("dk_alt_over_line", "dk_alt_over_price", "placed_stake"))
+    alt_result = grade(actual, alt_line)
+    alt_break_even = break_even(alt_price)
+    ff_errors = errors["four_factors"]
+    alt_win = probability(four, alt_line, ff_errors, spread_scale=WIDE_SPREAD)
+    alt_comparison = alt_win
+    if alt_win is not None and alt_line.is_integer():
+        alt_win = probability(four, alt_line + .5, ff_errors, spread_scale=WIDE_SPREAD)
+        alt_loss = 1 - probability(four, alt_line - .5, ff_errors, spread_scale=WIDE_SPREAD)
+        alt_comparison = alt_win / (alt_win + alt_loss) if alt_win + alt_loss else None
+    pnl = None
+    if stake is not None and alt_result is not None:
+        win_multiplier = 100 / abs(alt_price) if alt_price < 0 else alt_price / 100
+        pnl = round(stake * {"W": win_multiplier, "L": -1, "P": 0}[alt_result], 2)
+    return dict(
+        dk_log_open=opening, dk_current_or_close=line, dk_line_type=line_type,
+        dk_main_market_source=game.get("source") if archived else "ESPN DraftKings scoreboard" if line is not None else None,
+        dk_main_captured_utc=None if archived else game.get("dk_pregame_capture_utc"),
+        dk_line_delta=move, guardrail_status=guardrail, dk_log_buy_down=buy_down,
+        dk_main_over_price=main_price, dk_main_break_even=break_even(main_price),
+        ff_over_standard=probability(four, line, ff_errors, spread_scale=WIDE_SPREAD),
+        ff_over_buy_down=probability(four, buy_down, ff_errors, spread_scale=WIDE_SPREAD),
+        market_blend_total=round(blend, 3) if blend is not None else None,
+        market_blend_over_standard=probability(blend, line, errors["open_anchored"]),
+        market_blend_over_buy_down=probability(blend, buy_down, errors["open_anchored"]),
+        dk_actual_alt_line=alt_line, dk_actual_alt_price=alt_price, dk_alt_break_even=alt_break_even,
+        dk_alt_capture_utc=quote.get("captured_utc"), dk_alt_source=quote.get("source"),
+        ff_over_actual_alt=alt_win, ff_over_actual_alt_given_no_push=alt_comparison,
+        ff_alt_edge_vs_break_even=alt_comparison - alt_break_even if alt_comparison is not None and alt_break_even is not None else None,
+        dk_actual_alt_result=alt_result, placed_stake=stake, settled_profit=pnl,
+    )
+
+
+def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_calibration=False):
+    quotes = quotes or {}
     v1, _ = run(games, overrides, include_baseline_sides=True)
     reference = {row["game_id"]: row for row in v1}
     indexed_boxes = {(row["game_id"], row["side"]): row for row in boxes}
@@ -232,11 +309,12 @@ def evaluate(games, boxes, overrides, benchmark_end):
                 row[f"{key}_probability"] = probability(row[key], target, errors[key])
             for key in ("four_factors", "open_anchored", "open_ridge"):
                 row[f"{key}_wide_probability"] = probability(row[key], target, errors[key], spread_scale=WIDE_SPREAD)
+            row.update(market_log(game, base, four, errors, quotes.get(game_id, {})))
             rows.append(row)
             day_results.append((row, features))
 
         for row, features in day_results:
-            if row["actual_total"] is not None and day <= benchmark_end:
+            if row["actual_total"] is not None and (day <= benchmark_end or rolling_calibration):
                 if row["dk_open"] is not None:
                     ridge_training.append((features, row["actual_total"] - row["dk_open"]))
                 for key, past_errors in errors.items():
@@ -282,7 +360,53 @@ def review(rows, benchmark_end):
     }
     result["market_followup"] = market_review(benchmark, rows, benchmark_end)
     result["anti_steam"] = steam_review(benchmark, rows, benchmark_end)
+    result["combined_filter"] = combined_review(benchmark)
+    result["actual_dk_alt_roi"] = actual_alt_roi(rows)
     return result
+
+
+def combined_review(benchmark):
+    valid = [r for r in benchmark if r["anti_steam"] is False and r["four_factors_wide_probability"] is not None
+             and r["buy_down_result"] in {"W", "L"}]
+    result = dict(four_factors_threshold=OVER_SCREEN, blend_threshold=BLEND_SCREEN, cases={})
+    for label, blend_key in (
+        ("guardrail_only", None),
+        ("combined", "open_anchored_probability"),
+        ("combined_wide_blend_sensitivity", "open_anchored_wide_probability"),
+    ):
+        eligible = valid if blend_key is None else [r for r in valid if r[blend_key] is not None and r[blend_key] >= BLEND_SCREEN]
+        selected = [r for r in eligible if r["four_factors_wide_probability"] >= OVER_SCREEN]
+        scored = summarize_probabilities(eligible, "four_factors_wide_probability")
+        result["cases"][label] = dict(
+            eligible=scored["games"], eligible_brier=scored["brier"],
+            picks=len(selected), selected_wl=scored["selected_wl"],
+            selected_brier=mean((r["four_factors_wide_probability"] - (r["buy_down_result"] == "W")) ** 2
+                                for r in selected) if selected else None,
+        )
+    return result
+
+
+def actual_alt_roi(rows):
+    settled = [r for r in rows if r["settled_profit"] is not None]
+    stake = sum(r["placed_stake"] for r in settled)
+    pnl = round(sum(r["settled_profit"] for r in settled), 2)
+    return dict(priced_quotes=sum(r["dk_actual_alt_price"] is not None for r in rows),
+                settled_wagers=len(settled), settled_stake=stake, settled_profit=pnl,
+                realized_roi=pnl / stake if stake else None)
+
+
+def write_daily_log(path, rows, log_date):
+    fields = ("game_id", "tip_et", "away", "home", "actual_total", "four_factors", "ff_over_standard", "ff_over_buy_down",
+              "market_blend_total", "market_blend_over_standard", "market_blend_over_buy_down",
+              "dk_log_open", "dk_current_or_close", "dk_line_type", "dk_main_market_source", "dk_main_captured_utc",
+              "dk_line_delta", "guardrail_status", "dk_log_buy_down", "dk_main_over_price", "dk_main_break_even",
+              "dk_actual_alt_line", "dk_actual_alt_price", "dk_alt_break_even", "dk_alt_capture_utc", "dk_alt_source",
+              "ff_over_actual_alt", "ff_over_actual_alt_given_no_push", "ff_alt_edge_vs_break_even",
+              "dk_actual_alt_result", "placed_stake", "settled_profit")
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(r for r in rows if r["forecast_date_et"] == log_date.isoformat())
 
 
 def summarize_probabilities(rows, probability_key):
@@ -398,6 +522,9 @@ def main():
     parser.add_argument("--benchmark-end", type=date.fromisoformat, default=date(2026, 12, 7))
     parser.add_argument("--holdout-market", nargs=3, metavar=("GAME_ID", "OPEN", "CLOSE"),
                         help="Run an alternate market scenario against a held-out game")
+    parser.add_argument("--dk-alt-quotes", type=Path, help="Source and price log for observed DraftKings alternate Overs")
+    parser.add_argument("--log-date", type=date.fromisoformat, help="Eastern date for the daily market log")
+    parser.add_argument("--rolling-calibration", action="store_true", help="Include earlier post-benchmark finals in daily forecasts")
     parser.add_argument("--out", type=Path, default=Path("reports/ppp"))
     args = parser.parse_args()
     games = read_csv(args.games)
@@ -407,9 +534,12 @@ def main():
         write_csv(args.boxes, extract_boxes(games, args.extract_from))
     boxes = read_csv(args.boxes)
     slate = {r["game_id"]: r for r in read_csv(args.slate)} if args.slate else {}
-    rows = evaluate(games, boxes, slate, args.benchmark_end)
+    quotes = read_alt_quotes(args.dk_alt_quotes, games) if args.dk_alt_quotes else {}
+    rows = evaluate(games, boxes, slate, args.benchmark_end, quotes=quotes, rolling_calibration=args.rolling_calibration)
     args.out.mkdir(parents=True, exist_ok=True)
     write_csv(args.out / "walk_forward.csv", rows)
+    if args.log_date:
+        write_daily_log(args.out / "daily_market_log.csv", rows, args.log_date)
     (args.out / "metrics.json").write_text(json.dumps(review(rows, args.benchmark_end), indent=2) + "\n")
 
 

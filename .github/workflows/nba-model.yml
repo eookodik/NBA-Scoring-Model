@@ -7,6 +7,8 @@ on:
       - ".github/workflows/nba-model.yml"
       - "collect.py"
       - "model.py"
+      - "ppp.py"
+      - "dk_alt_quotes.csv"
       - "fanduel_slate.csv"
   schedule:
     - cron: "23 10 * * *"
@@ -88,6 +90,29 @@ jobs:
               print(f"- Complete box scores: {metrics['box_scores']}", file=summary)
               print(f"- Pace-and-efficiency forecasts: {metrics['efficiency_ready']['games']}", file=summary)
               print("- Download NBA-Model-Reports for games, projections, and grading.", file=summary)
+          PY
+
+      - name: Log Four Factors and DraftKings quotes
+        env:
+          NBA_LOG_DATE: ${{ steps.dates.outputs.end }}
+        run: |
+          python3 ppp.py --games nba-output/games.csv --boxes nba-output/ppp_boxes.csv \
+            --extract-from cache/boxes --dk-alt-quotes dk_alt_quotes.csv \
+            --rolling-calibration --log-date "$NBA_LOG_DATE" --out nba-output/reports/ppp
+          python3 - <<'PY'
+          import csv
+          import os
+          from pathlib import Path
+
+          report = Path("nba-output/reports/ppp/daily_market_log.csv")
+          with report.open() as handle:
+              rows = list(csv.DictReader(handle))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("## Daily Four Factors market log", file=summary)
+              print(f"- Games: {len(rows)}", file=summary)
+              print(f"- Current or closing DraftKings totals: {sum(bool(row['dk_current_or_close']) for row in rows)}", file=summary)
+              print(f"- Actual alternate prices recorded: {sum(bool(row['dk_actual_alt_price']) for row in rows)}", file=summary)
+              print("- Find daily_market_log.csv and the settled-wager audit in NBA-Model-Reports → reports/ppp.", file=summary)
           PY
 
       - name: Publish NBA reports

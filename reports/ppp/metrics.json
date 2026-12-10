@@ -2105,5 +2105,48 @@
         "open_ridge_wide_probability": 0.4606667777470901
       }
     ]
+  },
+  "combined_filter": {
+    "four_factors_threshold": 0.55,
+    "blend_threshold": 0.52,
+    "cases": {
+      "guardrail_only": {
+        "eligible": 105,
+        "eligible_brier": 0.24973559599648987,
+        "picks": 44,
+        "selected_wl": [
+          26,
+          18
+        ],
+        "selected_brier": 0.2385207297771973
+      },
+      "combined": {
+        "eligible": 39,
+        "eligible_brier": 0.23728014279569873,
+        "picks": 31,
+        "selected_wl": [
+          19,
+          12
+        ],
+        "selected_brier": 0.23156208477432427
+      },
+      "combined_wide_blend_sensitivity": {
+        "eligible": 36,
+        "eligible_brier": 0.23398543891167353,
+        "picks": 28,
+        "selected_wl": [
+          18,
+          10
+        ],
+        "selected_brier": 0.22671338784971604
+      }
+    }
+  },
+  "actual_dk_alt_roi": {
+    "priced_quotes": 0,
+    "settled_wagers": 0,
+    "settled_stake": 0,
+    "settled_profit": 0,
+    "realized_roi": null
   }
 }
