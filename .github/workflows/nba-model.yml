@@ -113,7 +113,7 @@ jobs:
           NBA_LOG_DATE: ${{ steps.dates.outputs.end }}
         run: |
           python3 ppp.py --games nba-output/games.csv --boxes nba-output/ppp_boxes.csv \
-            --extract-from cache/boxes --dk-alt-quotes dk_alt_quotes.csv \
+            --extract-from cache/boxes --dk-alt-quotes dk_alt_quotes.csv --slate fanduel_slate.csv \
             --rolling-calibration --log-date "$NBA_LOG_DATE" --live-roi \
             --roi-ledger roi-previous/roi_live_ledger.csv --out nba-output/reports/ppp
           python3 - <<'PY'
@@ -136,7 +136,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NBA-ROI-Ledger
-          path: nba-output/reports/ppp/roi_live_ledger.csv
+          path: |
+            nba-output/reports/ppp/roi_live_ledger.csv
+            nba-output/reports/ppp/under_live_ledger.csv
           if-no-files-found: error
           retention-days: 90
 

@@ -11,7 +11,8 @@ from statistics import mean, NormalDist, stdev
 
 from collect import write_csv
 from model import ET, grade, instant, number, read_csv, run
-from roi import comparison_fields, historical_comparison, markdown_table, save_live, select
+from roi import (compare, comparison_fields, historical_comparison, markdown_table,
+                 paper_hit_rates, paper_markdown, save_live, select)
 
 FACTORS = ("efg", "tov", "orb", "ftr")
 MIN_CALIBRATION_GAMES = 30
@@ -177,6 +178,14 @@ def win_and_push(forecast, line, errors):
     return win, probability(forecast, line - .5, errors, spread_scale=WIDE_SPREAD) - win
 
 
+def under_probability(forecast, line, errors, *, spread_scale=1):
+    if line is None:
+        return None
+    cutoff = line - .5 if float(line).is_integer() else line
+    over = probability(forecast, cutoff, errors, spread_scale=spread_scale)
+    return 1 - over if over is not None else None
+
+
 def market_log(game, base, four, errors, quote):
     actual = base["actual_total"]
     archived = base["archived_book"] == "DraftKings"
@@ -187,6 +196,8 @@ def market_log(game, base, four, errors, quote):
     move = line - opening if line is not None and opening is not None else None
     guardrail = "UNAVAILABLE" if move is None else "BLOCKED" if move <= ANTI_STEAM_POINTS else "PASS"
     buy_down = line - 3 if line is not None else None
+    buy_up = line + 3 if line is not None else None
+    under_guardrail = "UNAVAILABLE" if move is None else "BLOCKED" if move >= 1.0 else "PASS"
     blend = OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four if opening is not None else None
     alt_line, alt_price, stake = (number(quote, key) for key in ("dk_alt_over_line", "dk_alt_over_price", "placed_stake"))
     alt_result = grade(actual, alt_line)
@@ -204,7 +215,14 @@ def market_log(game, base, four, errors, quote):
         pnl = round(stake * {"W": win_multiplier, "L": -1, "P": 0}[alt_result], 2)
     main_win, main_push = win_and_push(four, line, ff_errors)
     buy_win, buy_push = win_and_push(four, buy_down, ff_errors)
+    ff_under = under_probability(four, buy_up, ff_errors, spread_scale=WIDE_SPREAD)
+    blend_under = under_probability(blend, buy_up, errors["open_anchored"])
+    _, buy_up_push = win_and_push(four, buy_up, ff_errors)
     return dict(
+        dk_under_buy_up=buy_up, under_guardrail_status=under_guardrail,
+        ff_under_standard=under_probability(four, line, ff_errors, spread_scale=WIDE_SPREAD),
+        ff_under_buy_up=ff_under, market_blend_under_buy_up=blend_under, under_buy_up_p_push=buy_up_push,
+        under_paper_qualifies=select(ff_under, blend_under, under_guardrail, OVER_SCREEN, BLEND_SCREEN),
         roi_main_p_win=main_win, roi_main_p_push=main_push, roi_alt_p_win=buy_win, roi_alt_p_push=buy_push,
         dk_log_open=opening, dk_current_or_close=line, dk_line_type=line_type,
         dk_main_market_source=game.get("source") if archived else "ESPN DraftKings scoreboard" if line is not None else None,
@@ -292,7 +310,9 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                        stats_cutoff_utc=cutoff.isoformat(), away=away, home=home, away_actual=base["away_final"],
                        home_actual=base["home_final"], actual_total=actual, pace=base["pace"],
                        away_b2b=base["away_back_to_back"], home_b2b=base["home_back_to_back"],
-                       injury_review=base["injury_review"], away_injury_adjustment=base["away_adjustment"],
+                       injury_review=base["injury_review"],
+                       injury_adjusted="Yes" if base["away_adjustment"] or base["home_adjustment"] else "No",
+                       away_injury_adjustment=base["away_adjustment"],
                        home_injury_adjustment=base["home_adjustment"], v1_away=base["away_forecast"],
                        v1_home=base["home_forecast"], baseline_away=round(base["baseline_away"], 3),
                        baseline_home=round(base["baseline_home"], 3),
@@ -419,7 +439,9 @@ def write_daily_log(path, rows, log_date):
               "dk_line_delta", "guardrail_status", "dk_log_buy_down", "dk_main_over_price", "dk_main_break_even",
               "dk_actual_alt_line", "dk_actual_alt_price", "dk_alt_break_even", "dk_alt_capture_utc", "dk_alt_source",
               "ff_over_actual_alt", "ff_over_actual_alt_given_no_push", "ff_alt_edge_vs_break_even",
-              "dk_actual_alt_result", "placed_stake", "settled_profit", "roi_qualifies",
+              "dk_actual_alt_result", "placed_stake", "settled_profit", "roi_qualifies", "injury_adjusted",
+              "dk_under_buy_up", "under_guardrail_status", "ff_under_standard", "ff_under_buy_up",
+              "market_blend_under_buy_up", "under_paper_qualifies",
               "roi_main_price", "roi_main_price_source", "roi_main_break_even", "roi_main_ev",
               "roi_alt_price", "roi_alt_price_source", "roi_alt_break_even", "roi_alt_ev")
     with path.open("w", newline="", encoding="utf-8") as handle:
@@ -565,8 +587,13 @@ def main():
     if args.live_roi:
         if args.log_date is None:
             parser.error("--live-roi requires --log-date")
-        live = save_live(args.out / "roi_live_ledger.csv", args.roi_ledger, rows, args.log_date)
+        over_ledger = save_live(args.out / "roi_live_ledger.csv", args.roi_ledger, rows, args.log_date)
+        under_prior = args.roi_ledger.with_name("under_live_ledger.csv") if args.roi_ledger else None
+        under_ledger = save_live(args.out / "under_live_ledger.csv", under_prior, rows, args.log_date, under=True)
+        live = compare(over_ledger)
+        paper_over, paper_under = paper_hit_rates(over_ledger), paper_hit_rates(under_ledger, under=True)
         metrics["roi_live_comparison"] = live
+        metrics["paper_hit_rates"] = dict(over=paper_over, under=paper_under)
         notes = (
             "Live results use one paper unit at the first qualifying pre-tip main quote. "
             "A missing main price uses −110. Only a verified price at the frozen alternate target "
@@ -575,6 +602,7 @@ def main():
         )
         (args.out / "roi_summary.md").write_text(
             markdown_table("Live ROI comparison", live) + "\n" + notes + "\n"
+            + paper_markdown(paper_over, paper_under) + "\n"
             + markdown_table("262-game backtest at fixed prices (−110 main / −170 buy-down)",
                              metrics["roi_backtest_comparison"]),
             encoding="utf-8",

@@ -12,7 +12,7 @@ ALT_DEFAULT = -170
 LEDGER_FIELDS = (
     "game_id", "tip_et", "away", "home", "main_capture_utc", "main_line", "main_price", "main_price_source",
     "main_p_win", "main_p_push", "alt_line", "alt_price", "alt_capture_utc", "alt_quote_source",
-    "alt_p_win", "alt_p_push", "actual_total",
+    "alt_p_win", "alt_p_push", "actual_total", "injury_adjusted",
 )
 
 
@@ -85,44 +85,88 @@ def historical_comparison(rows):
     return compare(sample)
 
 
-def update_ledger(prior, forecasts, log_date, *, as_of=None):
+def update_ledger(prior, forecasts, log_date, *, as_of=None, under=False):
     as_of = as_of or datetime.now(timezone.utc)
-    frozen = {r["game_id"]: r.copy() for r in prior}
+    frozen = {r["game_id"]: dict(r, injury_adjusted=r.get("injury_adjusted") or "Unknown") for r in prior}
     if len(frozen) != len(prior):
         raise ValueError("Duplicate game in ROI ledger")
+    qualifier = "under_paper_qualifies" if under else "roi_qualifies"
     for row in forecasts:
         key = row["game_id"]
         recorded = frozen.get(key)
         snap = row["dk_main_captured_utc"]
-        if (recorded is None and row["forecast_date_et"] == log_date.isoformat() and row["roi_qualifies"]
+        if (recorded is None and row["forecast_date_et"] == log_date.isoformat() and row[qualifier]
                 and row["dk_line_type"] == "PREGAME_SNAPSHOT" and snap
                 and instant(snap) <= as_of < instant(row["tip_et"]) and row["actual_total"] is None):
             recorded = dict(game_id=key, tip_et=row["tip_et"], away=row["away"], home=row["home"], main_capture_utc=snap,
-                            main_line=row["dk_current_or_close"], main_price=row["roi_main_price"],
-                            main_price_source=row["roi_main_price_source"], main_p_win=row["roi_main_p_win"],
-                            main_p_push=row["roi_main_p_push"], alt_line=row["dk_log_buy_down"], alt_price=None,
-                            alt_capture_utc=None, alt_quote_source=None, alt_p_win=row["roi_alt_p_win"],
-                            alt_p_push=row["roi_alt_p_push"], actual_total=None)
+                            main_line=row["dk_current_or_close"], main_price=None if under else row["roi_main_price"],
+                            main_price_source=None if under else row["roi_main_price_source"],
+                            main_p_win=row["ff_under_standard"] if under else row["roi_main_p_win"],
+                            main_p_push=row["roi_main_p_push"], alt_line=row["dk_under_buy_up"] if under else row["dk_log_buy_down"],
+                            alt_price=None, alt_capture_utc=None, alt_quote_source=None,
+                            alt_p_win=row["ff_under_buy_up"] if under else row["roi_alt_p_win"],
+                            alt_p_push=row["under_buy_up_p_push"] if under else row["roi_alt_p_push"],
+                            actual_total=None, injury_adjusted=row["injury_adjusted"])
             frozen[key] = recorded
         if recorded is None:
             continue
         if row["actual_total"] is not None:
             recorded["actual_total"] = row["actual_total"]
-        if (number(recorded, "alt_price") is None and matching_alt_quote(row, number(recorded, "alt_line"))
+        if (not under and number(recorded, "alt_price") is None and matching_alt_quote(row, number(recorded, "alt_line"))
                 and instant(row["dk_alt_capture_utc"]) <= as_of):
             recorded.update(alt_price=row["dk_actual_alt_price"], alt_capture_utc=row["dk_alt_capture_utc"],
                             alt_quote_source=row["dk_alt_source"])
     return sorted(frozen.values(), key=lambda r: (instant(r["tip_et"]), r["game_id"]))
 
 
-def save_live(path, prior_path, rows, log_date):
+def save_live(path, prior_path, rows, log_date, *, under=False):
     prior = read_csv(prior_path) if prior_path is not None and prior_path.exists() else []
-    ledger = update_ledger(prior, rows, log_date)
+    ledger = update_ledger(prior, rows, log_date, under=under)
     with Path(path).open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=LEDGER_FIELDS)
         writer.writeheader()
         writer.writerows(ledger)
-    return compare(ledger)
+    return ledger
+
+
+def paper_hit_rates(ledger, *, under=False):
+    """Grade both frozen thresholds even if no price is available."""
+    groups = {"All": ledger}
+    for flag in ("Yes", "No", "Unknown"):
+        groups[flag] = [r for r in ledger if r["injury_adjusted"] == flag]
+    result = {}
+    for flag, group in groups.items():
+        result[flag] = {}
+        for side in ("main", "alt"):
+            grades = [grade(number(r, "actual_total"), number(r, f"{side}_line")) for r in group]
+            if under:
+                grades = [{"W": "L", "L": "W"}.get(outcome, outcome) for outcome in grades]
+            wins, losses, pushes = (grades.count(code) for code in "WLP")
+            result[flag][side] = dict(picks=len(group), wins=wins, losses=losses, pushes=pushes,
+                                      hit_rate=wins / (wins + losses) if wins + losses else None)
+    return result
+
+
+def paper_markdown(over, under):
+    lines = [
+        "### Separate Under paper track and Over comparison", "",
+        "| Injury adjustment | Over picks | Over main W–L–P | Over −3 W–L–P | Under picks | Under main W–L–P | Under +3 W–L–P |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+
+    def grade_cell(summary):
+        rate = summary["hit_rate"]
+        record = f"{summary['wins']}–{summary['losses']}–{summary['pushes']}"
+        return f"{record} ({rate:.1%})" if rate is not None else record
+
+    for flag in ("All", "Yes", "No", "Unknown"):
+        o, u = over[flag], under[flag]
+        lines.append(f"| {flag} | {o['main']['picks']} | {grade_cell(o['main'])} | {grade_cell(o['alt'])} | "
+                     f"{u['main']['picks']} | {grade_cell(u['main'])} | {grade_cell(u['alt'])} |")
+    lines.extend(["", "These are paper hit rates at the frozen thresholds, regardless of quote availability. "
+                  "Under qualification uses main +3 and blocks moves at or above +1.0. "
+                  "Unknown marks older picks without an injury flag.", ""])
+    return "\n".join(lines)
 
 
 def markdown_table(title, comparison):
