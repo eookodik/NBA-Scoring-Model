@@ -2148,5 +2148,33 @@
     "settled_stake": 0,
     "settled_profit": 0,
     "realized_roi": null
+  },
+  "roi_backtest_comparison": {
+    "main": {
+      "qualifying_picks": 31,
+      "priced_picks": 31,
+      "settled_picks": 31,
+      "wins": 15,
+      "losses": 16,
+      "pushes": 0,
+      "hit_rate": 0.4838709677419355,
+      "break_even": 0.5238095238095238,
+      "units": -2.363636363636364,
+      "roi": -0.07624633431085046,
+      "mean_ev": 0.06435256751375315
+    },
+    "alt": {
+      "qualifying_picks": 31,
+      "priced_picks": 31,
+      "settled_picks": 31,
+      "wins": 19,
+      "losses": 12,
+      "pushes": 0,
+      "hit_rate": 0.6129032258064516,
+      "break_even": 0.6296296296296295,
+      "units": -0.8235294117647053,
+      "roi": -0.026565464895635653,
+      "mean_ev": -0.03640276575200625
+    }
   }
 }

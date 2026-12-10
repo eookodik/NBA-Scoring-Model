@@ -7,6 +7,7 @@ on:
       - ".github/workflows/nba-model.yml"
       - "collect.py"
       - "model.py"
+      - "roi.py"
       - "ppp.py"
       - "dk_alt_quotes.csv"
       - "fanduel_slate.csv"
@@ -22,6 +23,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: nba-model-${{ github.ref }}
@@ -92,13 +94,28 @@ jobs:
               print("- Download NBA-Model-Reports for games, projections, and grading.", file=summary)
           PY
 
+      - name: Restore prior live ROI tracker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p roi-previous
+          prior_run=$(gh api "repos/$GH_REPO/actions/artifacts?name=NBA-ROI-Ledger&per_page=100" \
+            --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
+          if [ -n "$prior_run" ]; then
+            gh run download "$prior_run" --name NBA-ROI-Ledger --dir roi-previous
+            test -s roi-previous/roi_live_ledger.csv
+          fi
+
       - name: Log Four Factors and DraftKings quotes
         env:
           NBA_LOG_DATE: ${{ steps.dates.outputs.end }}
         run: |
           python3 ppp.py --games nba-output/games.csv --boxes nba-output/ppp_boxes.csv \
             --extract-from cache/boxes --dk-alt-quotes dk_alt_quotes.csv \
-            --rolling-calibration --log-date "$NBA_LOG_DATE" --out nba-output/reports/ppp
+            --rolling-calibration --log-date "$NBA_LOG_DATE" --live-roi \
+            --roi-ledger roi-previous/roi_live_ledger.csv --out nba-output/reports/ppp
           python3 - <<'PY'
           import csv
           import os
@@ -115,6 +132,14 @@ jobs:
               print("- Find daily_market_log.csv and the settled-wager audit in NBA-Model-Reports → reports/ppp.", file=summary)
           PY
 
+      - name: Publish live ROI tracker
+        uses: actions/upload-artifact@v4
+        with:
+          name: NBA-ROI-Ledger
+          path: nba-output/reports/ppp/roi_live_ledger.csv
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Publish NBA reports
         uses: actions/upload-artifact@v4
         with:
@@ -122,3 +147,7 @@ jobs:
           path: nba-output/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Show live and historical ROI comparisons
+        run: |
+          cat nba-output/reports/ppp/roi_summary.md >> "$GITHUB_STEP_SUMMARY"
