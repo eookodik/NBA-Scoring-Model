@@ -16,6 +16,10 @@ OVER_SCREEN = .55
 FOUR_FACTORS_WEIGHT = .60
 STARTING_FACTORS = (.54, .13, .25, .24)
 RATING_COLUMNS = ("baseline", "v1", "four_factors", "ensemble")
+MARKET_COLUMNS = ("dk_open", "open_anchored")
+OPEN_WEIGHT = .75
+WIDE_SPREAD = 1.25
+DIVERGENCE_POINTS = 6
 
 
 def extract_boxes(games, path):
@@ -83,10 +87,10 @@ def projected_score(attack, defense, league, ft_pct, league_ppp, pace, b2b, venu
     return ppp * pace + venue + adjustment + ot / 2, ppp, matchup
 
 
-def probability(forecast, line, errors):
-    if line is None or len(errors) < MIN_CALIBRATION_GAMES:
+def probability(forecast, line, errors, *, spread_scale=1):
+    if forecast is None or line is None or len(errors) < MIN_CALIBRATION_GAMES:
         return None
-    spread = stdev(errors)
+    spread = spread_scale * stdev(errors)
     if spread <= 0:
         return None
     return 1 - NormalDist(mean(errors), spread).cdf(line - forecast)
@@ -101,7 +105,7 @@ def evaluate(games, boxes, overrides, benchmark_end):
     history = defaultdict(list)
     league_observations, ot_history = [], []
     league_points = league_possessions = ftm_total = fta_total = 0
-    errors = {key: [] for key in RATING_COLUMNS}
+    errors = {key: [] for key in (*RATING_COLUMNS, *MARKET_COLUMNS)}
     days = defaultdict(list)
     latest_final = None
     rows = []
@@ -137,6 +141,11 @@ def evaluate(games, boxes, overrides, benchmark_end):
             four = af + hf
             simple = base["efficiency_cross_check"]
             ensemble = FOUR_FACTORS_WEIGHT * four + (1 - FOUR_FACTORS_WEIGHT) * simple
+            opening = base["archived_open"] if base["archived_book"] == "DraftKings" else None
+            gap = four - opening if opening is not None else None
+            anchored = OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four if opening is not None else None
+            # A game total alone supplies no team split. Preserve the Four Factors margin.
+            market_shift = (anchored - four) / 2 if anchored is not None else None
             close = base["archived_close"]
             target = close - 3 if close is not None else None
             actual = base["actual_total"]
@@ -155,19 +164,28 @@ def evaluate(games, boxes, overrides, benchmark_end):
                        baseline=simple, v1=base["model_total"], four_factors=round(four, 3),
                        ensemble=round(ensemble, 3), archived_book=base["archived_book"],
                        close=close, buy_down_target=target, buy_down_result=grade(actual, target),
+                       dk_open=opening, open_gap=round(gap, 3) if gap is not None else None,
+                       open_divergence=abs(gap) > DIVERGENCE_POINTS if gap is not None else None,
+                       open_anchored=round(anchored, 3) if anchored is not None else None,
+                       open_anchored_away=round(af + market_shift, 3) if market_shift is not None else None,
+                       open_anchored_home=round(hf + market_shift, 3) if market_shift is not None else None,
+                       prior_open_calibration_games=len(errors["open_anchored"]),
                        prior_calibration_games=len(errors["ensemble"]))
             for side in ("away", "home"):
                 for key, value in zip(FACTORS, side_results[side][2]):
                     row[f"{side}_matchup_{key}"] = round(value, 5)
-            for key in RATING_COLUMNS:
+            for key in (*RATING_COLUMNS, *MARKET_COLUMNS):
                 row[f"{key}_probability"] = probability(row[key], target, errors[key])
+            for key in ("four_factors", "open_anchored"):
+                row[f"{key}_wide_probability"] = probability(row[key], target, errors[key], spread_scale=WIDE_SPREAD)
             rows.append(row)
             day_results.append(row)
 
         for row in day_results:
             if row["actual_total"] is not None and day <= benchmark_end:
-                for key in RATING_COLUMNS:
-                    errors[key].append(row["actual_total"] - row[key])
+                for key, past_errors in errors.items():
+                    if row[key] is not None:
+                        past_errors.append(row["actual_total"] - row[key])
         for game in daily:
             if not game["home_points"]:
                 continue
@@ -203,25 +221,68 @@ def review(rows, benchmark_end):
         key: mean(abs(r[f"{key}_{side}"] - r[f"{side}_actual"]) for r in benchmark for side in ("away", "home"))
         for key in RATING_COLUMNS
     }
-    result["probabilities"] = {}
-    for key in RATING_COLUMNS:
-        probability_key = f"{key}_probability"
-        sample = [r for r in benchmark if r[probability_key] is not None and r["buy_down_result"] in {"W", "L"}]
-        selected = [r for r in sample if r[probability_key] >= OVER_SCREEN]
-        calibration = []
-        for low, high in ((0, .45), (.45, .55), (.55, .65), (.65, 1.01)):
-            group = [r for r in sample if low <= r[probability_key] < high]
-            if group:
-                calibration.append(dict(low=low, high=min(1, high), count=len(group),
-                                        predicted=mean(r[probability_key] for r in group),
-                                        hit_rate=mean(r["buy_down_result"] == "W" for r in group)))
-        result["probabilities"][key] = dict(
-            games=len(sample), mean_forecast=mean(r[probability_key] for r in sample),
-            hit_rate=mean(r["buy_down_result"] == "W" for r in sample),
-            brier=mean((r[probability_key] - (r["buy_down_result"] == "W")) ** 2 for r in sample),
-            selected_wl=[sum(r["buy_down_result"] == k for r in selected) for k in "WL"],
-            calibration=calibration,
+    result["probabilities"] = {
+        key: summarize_probabilities(benchmark, f"{key}_probability") for key in RATING_COLUMNS
+    }
+    result["market_followup"] = market_review(benchmark, rows, benchmark_end)
+    return result
+
+
+def summarize_probabilities(rows, probability_key):
+    sample = [r for r in rows if r[probability_key] is not None and r["buy_down_result"] in {"W", "L"}]
+    selected = [r for r in sample if r[probability_key] >= OVER_SCREEN]
+    calibration = []
+    for low, high in ((0, .45), (.45, .55), (.55, .65), (.65, 1.01)):
+        group = [r for r in sample if low <= r[probability_key] < high]
+        if group:
+            calibration.append(dict(low=low, high=min(1, high), count=len(group),
+                                    predicted=mean(r[probability_key] for r in group),
+                                    hits=sum(r["buy_down_result"] == "W" for r in group),
+                                    hit_rate=mean(r["buy_down_result"] == "W" for r in group)))
+    return dict(
+        games=len(sample), mean_forecast=mean(r[probability_key] for r in sample) if sample else None,
+        hit_rate=mean(r["buy_down_result"] == "W" for r in sample) if sample else None,
+        brier=mean((r[probability_key] - (r["buy_down_result"] == "W")) ** 2 for r in sample) if sample else None,
+        selected_wl=[sum(r["buy_down_result"] == k for r in selected) for k in "WL"],
+        calibration=calibration,
+    )
+
+
+def market_review(benchmark, rows, benchmark_end):
+    paired = [r for r in benchmark if r["dk_open"] is not None]
+    groups = {
+        "all_paired": paired,
+        "within_six": [r for r in paired if not r["open_divergence"]],
+        "beyond_six": [r for r in paired if r["open_divergence"]],
+    }
+    specs = {
+        "four_factors": "four_factors",
+        "four_factors_wide": "four_factors",
+        "dk_open": "dk_open",
+        "open_anchored": "open_anchored",
+        "open_anchored_wide": "open_anchored",
+    }
+    result = dict(open_weight=OPEN_WEIGHT, wide_spread_multiplier=WIDE_SPREAD, divergence_points=DIVERGENCE_POINTS,
+                  missing_dk_open=len(benchmark) - len(paired), groups={})
+    for label, group in groups.items():
+        result["groups"][label] = dict(
+            games=len(group), buy_down_wlp=[sum(r["buy_down_result"] == k for r in group) for k in "WLP"],
+            close_mae=mean(abs(r["close"] - r["actual_total"]) for r in group) if group else None,
+            models={
+                key: dict(mae=mean(abs(r[forecast] - r["actual_total"]) for r in group) if group else None,
+                          **summarize_probabilities(group, f"{key}_probability"))
+                for key, forecast in specs.items()
+            }
         )
+    result["held_out_games"] = [
+        {key: r[key] for key in (
+            "game_id", "tip_et", "away", "home", "home_actual", "actual_total", "dk_open", "close",
+            "open_gap", "open_divergence", "four_factors", "four_factors_home", "open_anchored",
+            "open_anchored_home", "four_factors_probability", "four_factors_wide_probability",
+            "open_anchored_probability", "open_anchored_wide_probability",
+        )}
+        for r in rows if date.fromisoformat(r["tip_et"][:10]) > benchmark_end
+    ]
     return result
 
 
