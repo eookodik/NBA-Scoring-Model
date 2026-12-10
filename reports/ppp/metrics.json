@@ -954,5 +954,1156 @@
         "open_anchored_wide_probability": 0.49637567911150193
       }
     ]
+  },
+  "anti_steam": {
+    "threshold": -1.0,
+    "ridge_alpha": 25,
+    "ridge_min_games": 40,
+    "groups": {
+      "unfiltered": {
+        "games": 262,
+        "buy_down_wlp": [
+          145,
+          117,
+          0
+        ],
+        "models": {
+          "four_factors": {
+            "mae": 14.907416030534351,
+            "games": 219,
+            "mean_forecast": 0.5648569923603507,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.25298106503717666,
+            "selected_wl": [
+              69,
+              59
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 32,
+                "predicted": 0.4109925010203435,
+                "hits": 16,
+                "hit_rate": 0.5
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 59,
+                "predicted": 0.49897362183308536,
+                "hits": 37,
+                "hit_rate": 0.6271186440677966
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 85,
+                "predicted": 0.6001147006082925,
+                "hits": 42,
+                "hit_rate": 0.49411764705882355
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 43,
+                "predicted": 0.7000634431257885,
+                "hits": 27,
+                "hit_rate": 0.627906976744186
+              }
+            ]
+          },
+          "four_factors_wide": {
+            "mae": 14.907416030534351,
+            "games": 219,
+            "mean_forecast": 0.5525378911202534,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.2502803352513704,
+            "selected_wl": [
+              66,
+              56
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 23,
+                "predicted": 0.41888482938481786,
+                "hits": 13,
+                "hit_rate": 0.5652173913043478
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 74,
+                "predicted": 0.4973569660213324,
+                "hits": 43,
+                "hit_rate": 0.581081081081081
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 97,
+                "predicted": 0.5930410885098368,
+                "hits": 51,
+                "hit_rate": 0.5257731958762887
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 25,
+                "predicted": 0.6816818403380767,
+                "hits": 15,
+                "hit_rate": 0.6
+              }
+            ]
+          },
+          "open_anchored": {
+            "mae": 14.794564885496184,
+            "games": 219,
+            "mean_forecast": 0.5473754165877208,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.2596214071315449,
+            "selected_wl": [
+              51,
+              51
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 19,
+                "predicted": 0.41883471669548467,
+                "hits": 12,
+                "hit_rate": 0.631578947368421
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 98,
+                "predicted": 0.5101978296981813,
+                "hits": 59,
+                "hit_rate": 0.6020408163265306
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 84,
+                "predicted": 0.5878545923179382,
+                "hits": 43,
+                "hit_rate": 0.5119047619047619
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 18,
+                "predicted": 0.6965657527982264,
+                "hits": 8,
+                "hit_rate": 0.4444444444444444
+              }
+            ]
+          },
+          "open_anchored_wide": {
+            "mae": 14.794564885496184,
+            "games": 219,
+            "mean_forecast": 0.5382330514717135,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.2567047744905085,
+            "selected_wl": [
+              44,
+              46
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 14,
+                "predicted": 0.42668972330874433,
+                "hits": 9,
+                "hit_rate": 0.6428571428571429
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 115,
+                "predicted": 0.5098967735442974,
+                "hits": 69,
+                "hit_rate": 0.6
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 83,
+                "predicted": 0.5824549639781622,
+                "hits": 42,
+                "hit_rate": 0.5060240963855421
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 7,
+                "predicted": 0.7024987397430246,
+                "hits": 2,
+                "hit_rate": 0.2857142857142857
+              }
+            ]
+          },
+          "open_ridge": {
+            "mae": 15.203916030534351,
+            "games": 219,
+            "mean_forecast": 0.5316127312273056,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.2738088328234548,
+            "selected_wl": [
+              44,
+              50
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 48,
+                "predicted": 0.375243010789228,
+                "hits": 29,
+                "hit_rate": 0.6041666666666666
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 77,
+                "predicted": 0.500187013075893,
+                "hits": 49,
+                "hit_rate": 0.6363636363636364
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 59,
+                "predicted": 0.595394548979201,
+                "hits": 26,
+                "hit_rate": 0.4406779661016949
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 35,
+                "predicted": 0.7076812921222958,
+                "hits": 18,
+                "hit_rate": 0.5142857142857142
+              }
+            ]
+          },
+          "open_ridge_wide": {
+            "mae": 15.203916030534351,
+            "games": 219,
+            "mean_forecast": 0.5257047882241244,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.26714105174723896,
+            "selected_wl": [
+              41,
+              43
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 44,
+                "predicted": 0.39378937929041774,
+                "hits": 28,
+                "hit_rate": 0.6363636363636364
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 91,
+                "predicted": 0.5033195425157332,
+                "hits": 53,
+                "hit_rate": 0.5824175824175825
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 65,
+                "predicted": 0.5962368147312906,
+                "hits": 32,
+                "hit_rate": 0.49230769230769234
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 19,
+                "predicted": 0.6971128739915392,
+                "hits": 9,
+                "hit_rate": 0.47368421052631576
+              }
+            ]
+          }
+        }
+      },
+      "allowed": {
+        "games": 120,
+        "buy_down_wlp": [
+          75,
+          45,
+          0
+        ],
+        "models": {
+          "four_factors": {
+            "mae": 14.588958333333332,
+            "games": 105,
+            "mean_forecast": 0.5336923585707493,
+            "hit_rate": 0.6285714285714286,
+            "brier": 0.25146278264985544,
+            "selected_wl": [
+              27,
+              20
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 23,
+                "predicted": 0.4116281681124394,
+                "hits": 13,
+                "hit_rate": 0.5652173913043478
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 35,
+                "predicted": 0.5017289720245243,
+                "hits": 26,
+                "hit_rate": 0.7428571428571429
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 36,
+                "predicted": 0.595777665777677,
+                "hits": 20,
+                "hit_rate": 0.5555555555555556
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 11,
+                "predicted": 0.6874308904079861,
+                "hits": 7,
+                "hit_rate": 0.6363636363636364
+              }
+            ]
+          },
+          "four_factors_wide": {
+            "mae": 14.588958333333332,
+            "games": 105,
+            "mean_forecast": 0.5272267518136992,
+            "hit_rate": 0.6285714285714286,
+            "brier": 0.24973559599648987,
+            "selected_wl": [
+              26,
+              18
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 15,
+                "predicted": 0.4159938106561829,
+                "hits": 10,
+                "hit_rate": 0.6666666666666666
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 46,
+                "predicted": 0.49593956349125023,
+                "hits": 30,
+                "hit_rate": 0.6521739130434783
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 40,
+                "predicted": 0.5900031168970636,
+                "hits": 24,
+                "hit_rate": 0.6
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 4,
+                "predicted": 0.6763892960289034,
+                "hits": 2,
+                "hit_rate": 0.5
+              }
+            ]
+          },
+          "open_anchored": {
+            "mae": 14.310825,
+            "games": 105,
+            "mean_forecast": 0.4988066028098425,
+            "hit_rate": 0.6285714285714286,
+            "brier": 0.25362214083920004,
+            "selected_wl": [
+              8,
+              7
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 18,
+                "predicted": 0.41714093839574534,
+                "hits": 12,
+                "hit_rate": 0.6666666666666666
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 72,
+                "predicted": 0.5051051151380186,
+                "hits": 46,
+                "hit_rate": 0.6388888888888888
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 15,
+                "predicted": 0.5665725409315139,
+                "hits": 8,
+                "hit_rate": 0.5333333333333333
+              }
+            ]
+          },
+          "open_anchored_wide": {
+            "mae": 14.310825,
+            "games": 105,
+            "mean_forecast": 0.49902371093236725,
+            "hit_rate": 0.6285714285714286,
+            "brier": 0.25253254384552654,
+            "selected_wl": [
+              5,
+              4
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 14,
+                "predicted": 0.42668972330874433,
+                "hits": 9,
+                "hit_rate": 0.6428571428571429
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 82,
+                "predicted": 0.504855929208359,
+                "hits": 52,
+                "hit_rate": 0.6341463414634146
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 9,
+                "predicted": 0.5584052584989669,
+                "hits": 5,
+                "hit_rate": 0.5555555555555556
+              }
+            ]
+          },
+          "open_ridge": {
+            "mae": 15.368858333333334,
+            "games": 105,
+            "mean_forecast": 0.47220793084540624,
+            "hit_rate": 0.6285714285714286,
+            "brier": 0.27707558391515,
+            "selected_wl": [
+              11,
+              10
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 43,
+                "predicted": 0.3768332374541062,
+                "hits": 27,
+                "hit_rate": 0.627906976744186
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 41,
+                "predicted": 0.49517015597052433,
+                "hits": 28,
+                "hit_rate": 0.6829268292682927
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 14,
+                "predicted": 0.5869180588342061,
+                "hits": 7,
+                "hit_rate": 0.5
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 7,
+                "predicted": 0.6941677585386724,
+                "hits": 4,
+                "hit_rate": 0.5714285714285714
+              }
+            ]
+          },
+          "open_ridge_wide": {
+            "mae": 15.368858333333334,
+            "games": 105,
+            "mean_forecast": 0.4775751715220574,
+            "hit_rate": 0.6285714285714286,
+            "brier": 0.27013928822748107,
+            "selected_wl": [
+              9,
+              8
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 39,
+                "predicted": 0.3944957067519541,
+                "hits": 26,
+                "hit_rate": 0.6666666666666666
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 49,
+                "predicted": 0.4969785494640295,
+                "hits": 31,
+                "hit_rate": 0.6326530612244898
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 15,
+                "predicted": 0.5978352794118852,
+                "hits": 8,
+                "hit_rate": 0.5333333333333333
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 2,
+                "predicted": 0.7202911657870469,
+                "hits": 1,
+                "hit_rate": 0.5
+              }
+            ]
+          }
+        }
+      },
+      "blocked": {
+        "games": 142,
+        "buy_down_wlp": [
+          70,
+          72,
+          0
+        ],
+        "models": {
+          "four_factors": {
+            "mae": 15.176535211267606,
+            "games": 114,
+            "mean_forecast": 0.5935612603244572,
+            "hit_rate": 0.49122807017543857,
+            "brier": 0.2543794830254989,
+            "selected_wl": [
+              42,
+              39
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 9,
+                "predicted": 0.40936801845165405,
+                "hits": 3,
+                "hit_rate": 0.3333333333333333
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 24,
+                "predicted": 0.4949554028039037,
+                "hits": 11,
+                "hit_rate": 0.4583333333333333
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 49,
+                "predicted": 0.6033010935450712,
+                "hits": 22,
+                "hit_rate": 0.4489795918367347
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 32,
+                "predicted": 0.704405883122533,
+                "hits": 20,
+                "hit_rate": 0.625
+              }
+            ]
+          },
+          "four_factors_wide": {
+            "mae": 15.176535211267606,
+            "games": 114,
+            "mean_forecast": 0.5758507825868165,
+            "hit_rate": 0.49122807017543857,
+            "brier": 0.2507820687756024,
+            "selected_wl": [
+              40,
+              38
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 8,
+                "predicted": 0.42430548950100844,
+                "hits": 3,
+                "hit_rate": 0.375
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 28,
+                "predicted": 0.4996855558921816,
+                "hits": 13,
+                "hit_rate": 0.4642857142857143
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 57,
+                "predicted": 0.5951729984135373,
+                "hits": 27,
+                "hit_rate": 0.47368421052631576
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 21,
+                "predicted": 0.6826899440160143,
+                "hits": 13,
+                "hit_rate": 0.6190476190476191
+              }
+            ]
+          },
+          "open_anchored": {
+            "mae": 15.203359154929577,
+            "games": 114,
+            "mean_forecast": 0.5921098503305036,
+            "hit_rate": 0.49122807017543857,
+            "brier": 0.265147047137652,
+            "selected_wl": [
+              43,
+              44
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 1,
+                "predicted": 0.44932272609079293,
+                "hits": 0,
+                "hit_rate": 0
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 26,
+                "predicted": 0.5243007315570936,
+                "hits": 13,
+                "hit_rate": 0.5
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 69,
+                "predicted": 0.5924811252280305,
+                "hits": 35,
+                "hit_rate": 0.5072463768115942
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 18,
+                "predicted": 0.6965657527982264,
+                "hits": 8,
+                "hit_rate": 0.4444444444444444
+              }
+            ]
+          },
+          "open_anchored_wide": {
+            "mae": 15.203359154929577,
+            "games": 114,
+            "mean_forecast": 0.5743469177579534,
+            "hit_rate": 0.49122807017543857,
+            "brier": 0.2605476185056235,
+            "selected_wl": [
+              39,
+              42
+            ],
+            "calibration": [
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 33,
+                "predicted": 0.522422507954811,
+                "hits": 17,
+                "hit_rate": 0.5151515151515151
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 74,
+                "predicted": 0.5853799281580643,
+                "hits": 37,
+                "hit_rate": 0.5
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 7,
+                "predicted": 0.7024987397430246,
+                "hits": 2,
+                "hit_rate": 0.2857142857142857
+              }
+            ]
+          },
+          "open_ridge": {
+            "mae": 15.064528169014084,
+            "games": 114,
+            "mean_forecast": 0.586327678947476,
+            "hit_rate": 0.49122807017543857,
+            "brier": 0.27079998313373554,
+            "selected_wl": [
+              33,
+              40
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 5,
+                "predicted": 0.36156706147127576,
+                "hits": 2,
+                "hit_rate": 0.4
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 36,
+                "predicted": 0.5059006558903405,
+                "hits": 21,
+                "hit_rate": 0.5833333333333334
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 45,
+                "predicted": 0.5980316792465327,
+                "hits": 19,
+                "hit_rate": 0.4222222222222222
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 28,
+                "predicted": 0.7110596755182017,
+                "hits": 14,
+                "hit_rate": 0.5
+              }
+            ]
+          },
+          "open_ridge_wide": {
+            "mae": 15.064528169014084,
+            "games": 114,
+            "mean_forecast": 0.5700346983444492,
+            "hit_rate": 0.49122807017543857,
+            "brier": 0.26437951814701594,
+            "selected_wl": [
+              32,
+              35
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 5,
+                "predicted": 0.38828002509043413,
+                "hits": 2,
+                "hit_rate": 0.4
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 42,
+                "predicted": 0.5107173677427208,
+                "hits": 22,
+                "hit_rate": 0.5238095238095238
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 50,
+                "predicted": 0.5957572753271122,
+                "hits": 24,
+                "hit_rate": 0.48
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 17,
+                "predicted": 0.6943860161332441,
+                "hits": 8,
+                "hit_rate": 0.47058823529411764
+              }
+            ]
+          }
+        }
+      },
+      "ridge_fitted_only": {
+        "games": 219,
+        "buy_down_wlp": [
+          122,
+          97,
+          0
+        ],
+        "models": {
+          "four_factors": {
+            "mae": 14.810949771689497,
+            "games": 219,
+            "mean_forecast": 0.5648569923603507,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.25298106503717666,
+            "selected_wl": [
+              69,
+              59
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 32,
+                "predicted": 0.4109925010203435,
+                "hits": 16,
+                "hit_rate": 0.5
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 59,
+                "predicted": 0.49897362183308536,
+                "hits": 37,
+                "hit_rate": 0.6271186440677966
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 85,
+                "predicted": 0.6001147006082925,
+                "hits": 42,
+                "hit_rate": 0.49411764705882355
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 43,
+                "predicted": 0.7000634431257885,
+                "hits": 27,
+                "hit_rate": 0.627906976744186
+              }
+            ]
+          },
+          "four_factors_wide": {
+            "mae": 14.810949771689497,
+            "games": 219,
+            "mean_forecast": 0.5525378911202534,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.2502803352513704,
+            "selected_wl": [
+              66,
+              56
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 23,
+                "predicted": 0.41888482938481786,
+                "hits": 13,
+                "hit_rate": 0.5652173913043478
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 74,
+                "predicted": 0.4973569660213324,
+                "hits": 43,
+                "hit_rate": 0.581081081081081
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 97,
+                "predicted": 0.5930410885098368,
+                "hits": 51,
+                "hit_rate": 0.5257731958762887
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 25,
+                "predicted": 0.6816818403380767,
+                "hits": 15,
+                "hit_rate": 0.6
+              }
+            ]
+          },
+          "open_anchored": {
+            "mae": 14.66282191780822,
+            "games": 219,
+            "mean_forecast": 0.5473754165877208,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.2596214071315449,
+            "selected_wl": [
+              51,
+              51
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 19,
+                "predicted": 0.41883471669548467,
+                "hits": 12,
+                "hit_rate": 0.631578947368421
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 98,
+                "predicted": 0.5101978296981813,
+                "hits": 59,
+                "hit_rate": 0.6020408163265306
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 84,
+                "predicted": 0.5878545923179382,
+                "hits": 43,
+                "hit_rate": 0.5119047619047619
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 18,
+                "predicted": 0.6965657527982264,
+                "hits": 8,
+                "hit_rate": 0.4444444444444444
+              }
+            ]
+          },
+          "open_anchored_wide": {
+            "mae": 14.66282191780822,
+            "games": 219,
+            "mean_forecast": 0.5382330514717135,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.2567047744905085,
+            "selected_wl": [
+              44,
+              46
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 14,
+                "predicted": 0.42668972330874433,
+                "hits": 9,
+                "hit_rate": 0.6428571428571429
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 115,
+                "predicted": 0.5098967735442974,
+                "hits": 69,
+                "hit_rate": 0.6
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 83,
+                "predicted": 0.5824549639781622,
+                "hits": 42,
+                "hit_rate": 0.5060240963855421
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 7,
+                "predicted": 0.7024987397430246,
+                "hits": 2,
+                "hit_rate": 0.2857142857142857
+              }
+            ]
+          },
+          "open_ridge": {
+            "mae": 15.152547945205479,
+            "games": 219,
+            "mean_forecast": 0.5316127312273056,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.2738088328234548,
+            "selected_wl": [
+              44,
+              50
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 48,
+                "predicted": 0.375243010789228,
+                "hits": 29,
+                "hit_rate": 0.6041666666666666
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 77,
+                "predicted": 0.500187013075893,
+                "hits": 49,
+                "hit_rate": 0.6363636363636364
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 59,
+                "predicted": 0.595394548979201,
+                "hits": 26,
+                "hit_rate": 0.4406779661016949
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 35,
+                "predicted": 0.7076812921222958,
+                "hits": 18,
+                "hit_rate": 0.5142857142857142
+              }
+            ]
+          },
+          "open_ridge_wide": {
+            "mae": 15.152547945205479,
+            "games": 219,
+            "mean_forecast": 0.5257047882241244,
+            "hit_rate": 0.5570776255707762,
+            "brier": 0.26714105174723896,
+            "selected_wl": [
+              41,
+              43
+            ],
+            "calibration": [
+              {
+                "low": 0,
+                "high": 0.45,
+                "count": 44,
+                "predicted": 0.39378937929041774,
+                "hits": 28,
+                "hit_rate": 0.6363636363636364
+              },
+              {
+                "low": 0.45,
+                "high": 0.55,
+                "count": 91,
+                "predicted": 0.5033195425157332,
+                "hits": 53,
+                "hit_rate": 0.5824175824175825
+              },
+              {
+                "low": 0.55,
+                "high": 0.65,
+                "count": 65,
+                "predicted": 0.5962368147312906,
+                "hits": 32,
+                "hit_rate": 0.49230769230769234
+              },
+              {
+                "low": 0.65,
+                "high": 1,
+                "count": 19,
+                "predicted": 0.6971128739915392,
+                "hits": 9,
+                "hit_rate": 0.47368421052631576
+              }
+            ]
+          }
+        }
+      }
+    },
+    "held_out_games": [
+      {
+        "game_id": "401937079",
+        "tip_et": "2026-12-08T19:00-05:00",
+        "away": "BOS",
+        "home": "ATL",
+        "home_actual": 97.0,
+        "actual_total": 208.0,
+        "dk_open": 207.5,
+        "close": 217.5,
+        "buy_down_target": 214.5,
+        "dk_move": 10.0,
+        "anti_steam": false,
+        "four_factors": 218.608,
+        "four_factors_home": 109.569,
+        "open_anchored": 210.277,
+        "open_anchored_home": 105.403,
+        "open_ridge": 206.769,
+        "open_ridge_home": 103.65,
+        "ridge_prior_games": 262,
+        "four_factors_wide_probability": 0.5376898002887274,
+        "open_anchored_wide_probability": 0.39820662910043203,
+        "open_ridge_wide_probability": 0.376473076107141
+      },
+      {
+        "game_id": "401937080",
+        "tip_et": "2026-12-08T21:30-05:00",
+        "away": "SA",
+        "home": "MEM",
+        "home_actual": 91.0,
+        "actual_total": 200.0,
+        "dk_open": 215.5,
+        "close": 218.5,
+        "buy_down_target": 215.5,
+        "dk_move": 3.0,
+        "anti_steam": false,
+        "four_factors": 221.902,
+        "four_factors_home": 110.929,
+        "open_anchored": 217.101,
+        "open_anchored_home": 108.528,
+        "open_ridge": 212.948,
+        "open_ridge_home": 106.452,
+        "ridge_prior_games": 262,
+        "four_factors_wide_probability": 0.576211576224531,
+        "open_anchored_wide_probability": 0.49637567911150193,
+        "open_ridge_wide_probability": 0.4606667777470901
+      }
+    ]
   }
 }

@@ -67,3 +67,15 @@ Games are forecast in Eastern-date batches using earlier-date games only. The re
 The same `python3 ppp.py` run includes the opening-line experiment under `market_followup` in the metrics JSON. ESPN's archived DraftKings open comes from the game-level `ppp_games.csv` snapshot. The paired benchmark requires both an archived open and close. The fixed market blend is 75% DraftKings open and 25% raw Four Factors, with no simple scoring term. The CSV audit keeps the raw gap and flags absolute gaps strictly above six points. The filter is a market-disagreement diagnostic and does not identify the reason for disagreement. A team-score estimate from the market blend splits its change to the Four Factors total evenly across both teams, preserving the original projected margin.
 
 Each model's residual mean and sample standard deviation use earlier benchmark dates only. The spread test multiplies that standard deviation by 1.25 without changing the total forecast. The full and filtered probability results use the same historical DraftKings close-minus-three targets. Closing lines are applied at grading and evaluation. They are not opening-time inputs, and historical alternate prices are unavailable. The excluded group is also reported to show how the screen affects coverage and accuracy.
+
+### Ridge residual and late line-movement replay
+
+The `anti_steam` metrics compare raw Four Factors, the fixed opening anchor, and a ridge residual model. Ridge predicts final total minus DraftKings open using eight pregame, recency-weighted matchup factor deviations from league rates and two back-to-back flags. Ridge standardizes on prior completed benchmark dates, uses a fixed penalty of 25 and an unpenalized intercept, and falls back to the fixed anchor before 40 prior eligible games. It retrains once per Eastern date. The 219-game fitted-only sample is also summarized. Both residual spread settings are reported, including the fixed 1.25 multiplier.
+
+The guardrail blocks Over selections when DraftKings closes at least one point below its reported open. Apply it at the closing quote. Forecast totals use the opening quote and earlier-game features. For this retrospective replay, the closing quote supplies the guardrail and the hypothetical closing-total-minus-three target. The blocked group gets no selections; its Brier score describes the forecasts in that group. Recomputing Brier on the allowed group changes coverage, not the forecasts. The odds archive does not establish individual quote timestamps, alternate availability or alternate prices.
+
+To evaluate the user-supplied Spurs–Grizzlies market as a held-out scenario without editing the archived inputs, run:
+
+```bash
+python3 ppp.py --holdout-market 401937080 219.5 217.5 --out reports/ppp-scenario
+```

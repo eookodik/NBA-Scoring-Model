@@ -4,6 +4,7 @@ import argparse
 from collections import defaultdict
 from datetime import date
 import json
+from math import sqrt
 from pathlib import Path
 from statistics import mean, NormalDist, stdev
 
@@ -16,10 +17,13 @@ OVER_SCREEN = .55
 FOUR_FACTORS_WEIGHT = .60
 STARTING_FACTORS = (.54, .13, .25, .24)
 RATING_COLUMNS = ("baseline", "v1", "four_factors", "ensemble")
-MARKET_COLUMNS = ("dk_open", "open_anchored")
+MARKET_COLUMNS = ("dk_open", "open_anchored", "open_ridge")
 OPEN_WEIGHT = .75
 WIDE_SPREAD = 1.25
 DIVERGENCE_POINTS = 6
+ANTI_STEAM_POINTS = -1.0
+RIDGE_MIN_GAMES = 40
+RIDGE_ALPHA = 25
 
 
 def extract_boxes(games, path):
@@ -96,6 +100,41 @@ def probability(forecast, line, errors, *, spread_scale=1):
     return 1 - NormalDist(mean(errors), spread).cdf(line - forecast)
 
 
+def fit_open_residual_ridge(observations):
+    """Fit standardized predictors and an unpenalized intercept on prior games."""
+    if len(observations) < RIDGE_MIN_GAMES:
+        return None
+    columns = list(zip(*(x for x, _ in observations)))
+    centers = [mean(column) for column in columns]
+    scales = [stdev(column) or 1 for column in columns]
+    y_mean = mean(y for _, y in observations)
+    z = [[(v - m) / scale for v, m, scale in zip(x, centers, scales)] for x, _ in observations]
+    standardized = list(zip(*z))
+    size = len(columns)
+    gram = [[sum(x * y for x, y in zip(a, b)) + (RIDGE_ALPHA if i == j else 0)
+             for j, b in enumerate(standardized)] for i, a in enumerate(standardized)]
+    rhs = [sum(x * (y - y_mean) for x, (_, y) in zip(column, observations)) for column in standardized]
+
+    # Cholesky factorization of the positive-definite ridge system.
+    lower = [[0.] * size for _ in range(size)]
+    for i in range(size):
+        for j in range(i + 1):
+            value = gram[i][j] - sum(lower[i][k] * lower[j][k] for k in range(j))
+            lower[i][j] = sqrt(value) if i == j else value / lower[j][j]
+    forward = [0.] * size
+    weights = [0.] * size
+    for i in range(size):
+        forward[i] = (rhs[i] - sum(lower[i][j] * forward[j] for j in range(i))) / lower[i][i]
+    for i in reversed(range(size)):
+        weights[i] = (forward[i] - sum(lower[j][i] * weights[j] for j in range(i + 1, size))) / lower[i][i]
+    return y_mean, centers, scales, weights
+
+
+def ridge_residual(features, fit):
+    intercept, centers, scales, weights = fit
+    return intercept + sum(w * (x - m) / scale for x, m, scale, w in zip(features, centers, scales, weights))
+
+
 def evaluate(games, boxes, overrides, benchmark_end):
     v1, _ = run(games, overrides, include_baseline_sides=True)
     reference = {row["game_id"]: row for row in v1}
@@ -106,6 +145,7 @@ def evaluate(games, boxes, overrides, benchmark_end):
     league_observations, ot_history = [], []
     league_points = league_possessions = ftm_total = fta_total = 0
     errors = {key: [] for key in (*RATING_COLUMNS, *MARKET_COLUMNS)}
+    ridge_training = []
     days = defaultdict(list)
     latest_final = None
     rows = []
@@ -120,6 +160,7 @@ def evaluate(games, boxes, overrides, benchmark_end):
         league_ppp = league_points / league_possessions if league_possessions else 1.12
         ft_pct = ftm_total / fta_total if fta_total else .78
         ot = (sum(ot_history) + 30 * 1.2) / (len(ot_history) + 30)
+        ridge_fit = fit_open_residual_ridge(ridge_training)
         day_results = []
         for game in daily:
             game_id = game["game_id"]
@@ -147,7 +188,15 @@ def evaluate(games, boxes, overrides, benchmark_end):
             # A game total alone supplies no team split. Preserve the Four Factors margin.
             market_shift = (anchored - four) / 2 if anchored is not None else None
             close = base["archived_close"]
+            move = close - opening if close is not None and opening is not None else None
             target = close - 3 if close is not None else None
+            features = tuple(value - league[j] for side in ("away", "home")
+                             for j, value in enumerate(side_results[side][2])) + (
+                                 base["away_back_to_back"], base["home_back_to_back"],
+                             )
+            ridge = (opening + ridge_residual(features, ridge_fit)
+                     if opening is not None and ridge_fit is not None else anchored)
+            ridge_shift = (ridge - four) / 2 if ridge is not None else None
             actual = base["actual_total"]
             row = dict(game_id=game_id, tip_et=base["tip_et"], forecast_date_et=str(day),
                        stats_cutoff_utc=cutoff.isoformat(), away=away, home=home, away_actual=base["away_final"],
@@ -169,6 +218,11 @@ def evaluate(games, boxes, overrides, benchmark_end):
                        open_anchored=round(anchored, 3) if anchored is not None else None,
                        open_anchored_away=round(af + market_shift, 3) if market_shift is not None else None,
                        open_anchored_home=round(hf + market_shift, 3) if market_shift is not None else None,
+                       dk_move=move, anti_steam=move <= ANTI_STEAM_POINTS if move is not None else None,
+                       open_ridge=round(ridge, 3) if ridge is not None else None,
+                       open_ridge_away=round(af + ridge_shift, 3) if ridge_shift is not None else None,
+                       open_ridge_home=round(hf + ridge_shift, 3) if ridge_shift is not None else None,
+                       ridge_prior_games=len(ridge_training), ridge_fitted=ridge_fit is not None and opening is not None,
                        prior_open_calibration_games=len(errors["open_anchored"]),
                        prior_calibration_games=len(errors["ensemble"]))
             for side in ("away", "home"):
@@ -176,13 +230,15 @@ def evaluate(games, boxes, overrides, benchmark_end):
                     row[f"{side}_matchup_{key}"] = round(value, 5)
             for key in (*RATING_COLUMNS, *MARKET_COLUMNS):
                 row[f"{key}_probability"] = probability(row[key], target, errors[key])
-            for key in ("four_factors", "open_anchored"):
+            for key in ("four_factors", "open_anchored", "open_ridge"):
                 row[f"{key}_wide_probability"] = probability(row[key], target, errors[key], spread_scale=WIDE_SPREAD)
             rows.append(row)
-            day_results.append(row)
+            day_results.append((row, features))
 
-        for row in day_results:
+        for row, features in day_results:
             if row["actual_total"] is not None and day <= benchmark_end:
+                if row["dk_open"] is not None:
+                    ridge_training.append((features, row["actual_total"] - row["dk_open"]))
                 for key, past_errors in errors.items():
                     if row[key] is not None:
                         past_errors.append(row["actual_total"] - row[key])
@@ -225,6 +281,7 @@ def review(rows, benchmark_end):
         key: summarize_probabilities(benchmark, f"{key}_probability") for key in RATING_COLUMNS
     }
     result["market_followup"] = market_review(benchmark, rows, benchmark_end)
+    result["anti_steam"] = steam_review(benchmark, rows, benchmark_end)
     return result
 
 
@@ -286,6 +343,52 @@ def market_review(benchmark, rows, benchmark_end):
     return result
 
 
+def steam_review(benchmark, rows, benchmark_end):
+    paired = [r for r in benchmark if r["dk_move"] is not None]
+    groups = {
+        "unfiltered": paired,
+        "allowed": [r for r in paired if not r["anti_steam"]],
+        "blocked": [r for r in paired if r["anti_steam"]],
+        "ridge_fitted_only": [r for r in paired if r["ridge_fitted"]],
+    }
+    specs = {
+        f"{name}{suffix}": name
+        for name in ("four_factors", "open_anchored", "open_ridge") for suffix in ("", "_wide")
+    }
+    result = dict(threshold=ANTI_STEAM_POINTS, ridge_alpha=RIDGE_ALPHA, ridge_min_games=RIDGE_MIN_GAMES, groups={})
+    for label, sample in groups.items():
+        result["groups"][label] = dict(
+            games=len(sample),
+            buy_down_wlp=[sum(r["buy_down_result"] == k for r in sample) for k in "WLP"],
+            models={
+                key: dict(mae=mean(abs(r[forecast] - r["actual_total"]) for r in sample) if sample else None,
+                          **summarize_probabilities(sample, f"{key}_probability"))
+                for key, forecast in specs.items()
+            }
+        )
+    result["held_out_games"] = [
+        {key: r[key] for key in (
+            "game_id", "tip_et", "away", "home", "home_actual", "actual_total", "dk_open", "close", "buy_down_target",
+            "dk_move", "anti_steam", "four_factors", "four_factors_home", "open_anchored", "open_anchored_home",
+            "open_ridge", "open_ridge_home", "ridge_prior_games", "four_factors_wide_probability",
+            "open_anchored_wide_probability", "open_ridge_wide_probability",
+        )}
+        for r in rows if date.fromisoformat(r["tip_et"][:10]) > benchmark_end
+    ]
+    return result
+
+
+def use_holdout_market(games, benchmark_end, scenario):
+    """Apply a user-supplied market scenario only to a held-out game."""
+    game_id, opening, closing = scenario
+    game = next((row for row in games if row["game_id"] == game_id), None)
+    if game is None or instant(game["tip_utc"]).astimezone(ET).date() <= benchmark_end:
+        raise ValueError("Market scenarios require a game after the benchmark end")
+    if not (0 < float(opening) < 400 and 0 < float(closing) < 400):
+        raise ValueError("Opening and closing totals must be numeric and between 0 and 400")
+    game.update(archived_open=opening, archived_close=closing, archived_book="DraftKings")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--games", default="ppp_games.csv")
@@ -293,9 +396,13 @@ def main():
     parser.add_argument("--extract-from", type=Path, help="Extract boxes from ESPN summary cache")
     parser.add_argument("--slate", help="Optional V1-format slate with pre-tip injury review and point adjustments")
     parser.add_argument("--benchmark-end", type=date.fromisoformat, default=date(2026, 12, 7))
+    parser.add_argument("--holdout-market", nargs=3, metavar=("GAME_ID", "OPEN", "CLOSE"),
+                        help="Run an alternate market scenario against a held-out game")
     parser.add_argument("--out", type=Path, default=Path("reports/ppp"))
     args = parser.parse_args()
     games = read_csv(args.games)
+    if args.holdout_market:
+        use_holdout_market(games, args.benchmark_end, args.holdout_market)
     if args.extract_from:
         write_csv(args.boxes, extract_boxes(games, args.extract_from))
     boxes = read_csv(args.boxes)
