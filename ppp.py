@@ -11,7 +11,7 @@ from statistics import mean, NormalDist, stdev
 
 from collect import write_csv
 from live_inputs import load_live_inputs
-from odds_api import OddsClient, apply_alternates, apply_main
+from odds_api import OddsClient, apply_alternates, apply_main, restore_verified_openers
 from slate_report import fanduel_totals, rating, write_slate
 from model import ET, grade, instant, number, read_csv, run
 from roi import (ALT_DEFAULT, compare, comparison_fields, historical_comparison, markdown_table,
@@ -232,7 +232,7 @@ def market_log(game, base, four, errors, quote):
         dk_log_open=opening, dk_current_or_close=line, dk_line_type=line_type,
         dk_open_over_price=None if archived else number(game, "dk_pregame_open_over_price"),
         dk_open_under_price=None if archived else number(game, "dk_pregame_open_under_price"),
-        dk_open_source=("ESPN DraftKings archive" if archived else "ESPN DraftKings opener") if opening is not None else None,
+        dk_open_source=("ESPN DraftKings archive" if archived else game.get("dk_pregame_open_source", "ESPN DraftKings opener")) if opening is not None else None,
         dk_main_market_source=game.get("source") if archived else (game.get("dk_pregame_market_source") or "ESPN DraftKings scoreboard") if line is not None else None,
         dk_main_captured_utc=None if archived else game.get("dk_pregame_capture_utc"),
         dk_line_delta=move, guardrail_status=guardrail, dk_log_buy_down=buy_down,
@@ -610,6 +610,7 @@ def main():
     parser.add_argument("--live-roi", action="store_true", help="Write the live tracker using --log-date")
     parser.add_argument("--fanduel-report", action="store_true", help="Write full slate from current FanDuel totals")
     parser.add_argument("--odds-api", action="store_true", help="Use live NBA totals from The Odds API")
+    parser.add_argument("--prior-dk-reports", type=Path, help="Earlier reports for verified opening totals")
     parser.add_argument("--odds-state", type=Path, help="Prior first-observed odds snapshot")
     parser.add_argument("--auto-pregame", action="store_true", help="Refresh today's ESPN injuries and odds before tip")
     parser.add_argument("--pregame-cache", type=Path, default=Path("cache"))
@@ -654,6 +655,7 @@ def main():
             odds_state = previous_odds["games"]
         if any(not game["home_points"] and instant(game["tip_utc"]) > datetime.now(ET)
                and instant(game["tip_utc"]).astimezone(ET).date() == args.log_date for game in games):
+            restore_verified_openers(games, odds_state, args.log_date, args.prior_dk_reports)
             matched_odds = apply_main(games, client.totals(args.log_date), args.log_date, odds_state)
             for key, (game, _) in matched_odds.items():
                 if (key not in manual_quotes and key in quotes and game.get("dk_api_current") is not None

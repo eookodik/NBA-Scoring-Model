@@ -130,6 +130,13 @@ jobs:
             test -s roi-previous/roi_live_ledger.csv
           fi
 
+          gh api "repos/$GH_REPO/actions/artifacts?name=NBA-Model-Reports&per_page=10" \
+            --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | reverse | .[:3] | .[].workflow_run.id' \
+            > roi-previous/report-run-ids
+          while IFS= read -r report_run; do
+            gh run download "$report_run" --name NBA-Model-Reports --dir "roi-previous/reports/$report_run" || true
+          done < roi-previous/report-run-ids
+
       - name: Log Four Factors and DraftKings quotes
         if: steps.gate.outputs.refresh == 'true'
         env:
@@ -140,6 +147,7 @@ jobs:
             --extract-from cache/boxes --dk-alt-quotes dk_alt_quotes.csv --slate fanduel_slate.csv \
             --rolling-calibration --log-date "$NBA_LOG_DATE" --live-roi --auto-pregame --fanduel-report --odds-api \
             --roi-ledger roi-previous/roi_live_ledger.csv --odds-state roi-previous/nba_odds_state.json \
+            --prior-dk-reports roi-previous/reports \
             --out nba-output/reports/ppp
           {
             cat nba-output/reports/ppp/daily_slate.md

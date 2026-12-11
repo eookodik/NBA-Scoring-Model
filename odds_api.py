@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from model import ET, instant, number
+from model import ET, instant, number, read_csv
 from slate_report import TEAM_NAMES
 
 BASE = "https://api.the-odds-api.com/v4"
@@ -110,6 +110,44 @@ def team_matches(name, abbreviation):
     return nickname is not None and (name == nickname or name.endswith(" " + nickname))
 
 
+def restore_verified_openers(games, state, day, prior_dir):
+    """Reuse only explicitly attributed, earlier DraftKings opening quotes."""
+    prior_rows = {}
+    for path in sorted(prior_dir.rglob("daily_market_log.csv")) if prior_dir and prior_dir.exists() else []:
+        for row in read_csv(path):
+            captured = row.get("dk_main_captured_utc")
+            opening = number(row, "dk_log_open")
+            attribution = row.get("dk_open_source", "")
+            legacy_espn = not attribution and row.get("dk_main_market_source") == "ESPN DraftKings scoreboard"
+            if (opening is None or not captured or row.get("dk_line_type") != "PREGAME_SNAPSHOT"
+                    or not (attribution.startswith("ESPN DraftKings opener") or legacy_espn)
+                    or instant(captured) >= instant(row["tip_et"])):
+                continue
+            prior_rows.setdefault(row["game_id"], row)
+
+    for game in games:
+        if game["home_points"] or instant(game["tip_utc"]).astimezone(ET).date() != day:
+            continue
+        key = game["game_id"]
+        if number(game, "dk_pregame_open") is not None:
+            state.setdefault(key, {})["verified_dk_open"] = dict(
+                line=number(game, "dk_pregame_open"),
+                over=number(game, "dk_pregame_open_over_price"),
+                under=number(game, "dk_pregame_open_under_price"),
+            )
+            continue
+        saved = state.get(key, {}).get("verified_dk_open")
+        prior = prior_rows.get(key)
+        if saved is None and prior:
+            saved = dict(line=number(prior, "dk_log_open"), over=number(prior, "dk_open_over_price"),
+                         under=number(prior, "dk_open_under_price"))
+            state.setdefault(key, {})["verified_dk_open"] = saved
+        if saved:
+            game.update(dk_pregame_open=saved["line"], dk_pregame_open_over_price=saved["over"],
+                        dk_pregame_open_under_price=saved["under"],
+                        dk_pregame_open_source="ESPN DraftKings opener · prior snapshot")
+
+
 def apply_main(games, events, day, state, *, now=None):
     now = now or datetime.now(timezone.utc)
     matches = {}
@@ -118,7 +156,10 @@ def apply_main(games, events, day, state, *, now=None):
         if game["home_points"] or tip <= now or tip.astimezone(ET).date() != day:
             continue
         key = game["game_id"]
-        for prefix, opening in state.get(key, {}).items():
+        for prefix in BOOKS.values():
+            opening = state.get(key, {}).get(prefix)
+            if not opening:
+                continue
             game.update({f"{prefix}_first_observed": opening["line"], f"{prefix}_first_over_price": opening["over"],
                          f"{prefix}_first_under_price": opening["under"], f"{prefix}_first_observed_utc": opening["observed_at"]})
         match = [
