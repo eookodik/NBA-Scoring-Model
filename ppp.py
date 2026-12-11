@@ -11,6 +11,7 @@ from statistics import mean, NormalDist, stdev
 
 from collect import write_csv
 from live_inputs import load_live_inputs
+from slate_report import fanduel_totals, rating, write_slate
 from model import ET, grade, instant, number, read_csv, run
 from roi import (ALT_DEFAULT, compare, comparison_fields, historical_comparison, markdown_table,
                  paper_hit_rates, paper_markdown, save_live, select)
@@ -350,6 +351,15 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             for key in ("four_factors", "open_anchored", "open_ridge"):
                 row[f"{key}_wide_probability"] = probability(row[key], target, errors[key], spread_scale=WIDE_SPREAD)
             row.update(market_log(game, base, four, errors, quotes.get(game_id, {})))
+            fd = number(game, "report_fd_total")
+            row["fd_total"] = fd
+            for side, offset, guard in (("over", -3, "guardrail_status"), ("under", 3, "under_guardrail_status")):
+                target = fd + offset if fd is not None else None
+                cdf = probability if side == "over" else under_probability
+                primary = cdf(four, target, errors["four_factors"], spread_scale=WIDE_SPREAD)
+                blend = cdf(row["market_blend_total"], target, errors["open_anchored"])
+                row.update({f"fd_{side}_target": target, f"fd_{side}_probability": primary, f"fd_{side}_blend": blend,
+                            f"fd_{side}_rating": rating(primary, blend, row[guard], under=side == "under")})
             qualifies = select(row["ff_over_buy_down"], row["market_blend_over_buy_down"],
                                row["guardrail_status"], OVER_SCREEN, BLEND_SCREEN)
             row.update(comparison_fields(row, qualifies))
@@ -577,6 +587,7 @@ def main():
     parser.add_argument("--log-date", type=date.fromisoformat, help="Eastern date for the daily market log")
     parser.add_argument("--roi-ledger", type=Path, help="Prior live ROI tracking snapshot, if available")
     parser.add_argument("--live-roi", action="store_true", help="Write the live tracker using --log-date")
+    parser.add_argument("--fanduel-report", action="store_true", help="Write full slate from current FanDuel totals")
     parser.add_argument("--auto-pregame", action="store_true", help="Refresh today's ESPN injuries and odds before tip")
     parser.add_argument("--pregame-cache", type=Path, default=Path("cache"))
     parser.add_argument("--rolling-calibration", action="store_true", help="Include earlier post-benchmark finals in daily forecasts")
@@ -600,11 +611,19 @@ def main():
             auto_slate, auto_quotes, allow_new_picks = load_live_inputs(games, args.pregame_cache, args.log_date)
             slate = auto_slate | slate
             quotes = auto_quotes | quotes
+    if args.fanduel_report:
+        if args.log_date is None:
+            parser.error("--fanduel-report requires --log-date")
+        totals = fanduel_totals(games, args.log_date)
+        for game in games:
+            game["report_fd_total"] = totals.get(game["game_id"])
     rows = evaluate(games, boxes, slate, args.benchmark_end, quotes=quotes, rolling_calibration=args.rolling_calibration)
     args.out.mkdir(parents=True, exist_ok=True)
     write_csv(args.out / "walk_forward.csv", rows)
     if args.log_date:
         write_daily_log(args.out / "daily_market_log.csv", rows, args.log_date)
+    if args.fanduel_report:
+        write_slate(args.out / "daily_slate.md", rows, args.log_date)
     metrics = review(rows, args.benchmark_end)
     if args.live_roi:
         if args.log_date is None:

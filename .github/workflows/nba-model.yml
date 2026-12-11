@@ -10,6 +10,7 @@ on:
       - "model.py"
       - "roi.py"
       - "ppp.py"
+      - "slate_report.py"
       - "dk_alt_quotes.csv"
       - "fanduel_slate.csv"
   schedule:
@@ -105,7 +106,7 @@ jobs:
           metrics = json.loads(Path("nba-output/reports/metrics.json").read_text())
           if not metrics["finals"]:
               raise SystemExit("ESPN returned zero completed games in the requested window.")
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+          with open("nba-output/audit_summary.md", "a") as summary:
               print("## NBA model audit", file=summary)
               print(f"- Completed games: {metrics['finals']}", file=summary)
               print(f"- Complete box scores: {metrics['box_scores']}", file=summary)
@@ -135,8 +136,13 @@ jobs:
         run: |
           python3 ppp.py --games nba-output/games.csv --boxes nba-output/ppp_boxes.csv \
             --extract-from cache/boxes --dk-alt-quotes dk_alt_quotes.csv --slate fanduel_slate.csv \
-            --rolling-calibration --log-date "$NBA_LOG_DATE" --live-roi --auto-pregame \
+            --rolling-calibration --log-date "$NBA_LOG_DATE" --live-roi --auto-pregame --fanduel-report \
             --roi-ledger roi-previous/roi_live_ledger.csv --out nba-output/reports/ppp
+          {
+            cat nba-output/reports/ppp/daily_slate.md
+            printf '\n'
+            cat nba-output/audit_summary.md
+          } >> "$GITHUB_STEP_SUMMARY"
           python3 - <<'PY'
           import csv
           import os
