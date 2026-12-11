@@ -57,12 +57,16 @@ def pregame_dk(competition, tip, captured):
     if datetime.fromisoformat(captured) >= datetime.fromisoformat(tip.replace("Z", "+00:00")):
         return {}
     book = next((r for r in competition.get("odds", []) if r.get("provider", {}).get("name") == "DraftKings"), {})
-    over = book.get("total", {}).get("over", {}).get("close", {})
+    total = book.get("total", {})
+    over = total.get("over", {}).get("close", {})
+    opening = total_at(book, "open")
     current = book.get("overUnder")
     if current is None:
         current = total_at(book, "close")
     price = over.get("odds") if current is not None and current == total_at(book, "close") else None
-    return dict(dk_pregame_open=total_at(book, "open"), dk_pregame_current=current, dk_pregame_main_over_price=price,
+    return dict(dk_pregame_open=opening,
+                dk_pregame_open_over_price=total.get("over", {}).get("open", {}).get("odds") if opening is not None else None,
+                dk_pregame_open_under_price=total.get("under", {}).get("open", {}).get("odds") if opening is not None else None, dk_pregame_current=current, dk_pregame_main_over_price=price,
                 dk_pregame_capture_utc=captured if current is not None else None)
 
 
@@ -77,7 +81,7 @@ def extract(event, cache, captured):
                source=f"{API}/{summary_endpoint}", away_points=None, home_points=None,
                away_2h=None, home_2h=None, margin_q3=None, periods=None, ot_points=None, possessions=None,
                archived_book=None, archived_open=None, archived_close=None, box_status="Scheduled",
-               dk_pregame_open=None, dk_pregame_current=None, dk_pregame_main_over_price=None, dk_pregame_capture_utc=None)
+               dk_pregame_open=None, dk_pregame_open_over_price=None, dk_pregame_open_under_price=None, dk_pregame_current=None, dk_pregame_main_over_price=None, dk_pregame_capture_utc=None)
     row.update(pregame_dk(comp, event["date"], captured))
     if not comp["status"]["type"]["completed"] or comp["status"]["type"]["name"] != "STATUS_FINAL":
         return row

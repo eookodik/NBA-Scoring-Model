@@ -10,6 +10,7 @@ on:
       - "model.py"
       - "roi.py"
       - "ppp.py"
+      - "odds_api.py"
       - "slate_report.py"
       - "dk_alt_quotes.csv"
       - "fanduel_slate.csv"
@@ -133,11 +134,13 @@ jobs:
         if: steps.gate.outputs.refresh == 'true'
         env:
           NBA_LOG_DATE: ${{ steps.dates.outputs.end }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
           python3 ppp.py --games nba-output/games.csv --boxes nba-output/ppp_boxes.csv \
             --extract-from cache/boxes --dk-alt-quotes dk_alt_quotes.csv --slate fanduel_slate.csv \
-            --rolling-calibration --log-date "$NBA_LOG_DATE" --live-roi --auto-pregame --fanduel-report \
-            --roi-ledger roi-previous/roi_live_ledger.csv --out nba-output/reports/ppp
+            --rolling-calibration --log-date "$NBA_LOG_DATE" --live-roi --auto-pregame --fanduel-report --odds-api \
+            --roi-ledger roi-previous/roi_live_ledger.csv --odds-state roi-previous/nba_odds_state.json \
+            --out nba-output/reports/ppp
           {
             cat nba-output/reports/ppp/daily_slate.md
             printf '\n'
@@ -145,6 +148,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           python3 - <<'PY'
           import csv
+          import json
           import os
           from pathlib import Path
 
@@ -153,6 +157,9 @@ jobs:
               rows = list(csv.DictReader(handle))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print("## Daily Four Factors market log", file=summary)
+              odds = json.loads(Path("nba-output/reports/ppp/metrics.json").read_text())["odds_api"]
+              print(f"- The Odds API: {odds['status']}; credits used: {odds['credits_used']}; "
+                    f"remaining: {odds['remaining']}; alternate requests: {odds['alternate_requests']}", file=summary)
               print(f"- Games: {len(rows)}", file=summary)
               print(f"- Current or closing DraftKings totals: {sum(bool(row['dk_current_or_close']) for row in rows)}", file=summary)
               print(f"- Actual alternate prices recorded: {sum(bool(row['dk_actual_alt_price']) for row in rows)}", file=summary)
@@ -170,6 +177,7 @@ jobs:
           path: |
             nba-output/reports/ppp/roi_live_ledger.csv
             nba-output/reports/ppp/under_live_ledger.csv
+            nba-output/reports/ppp/nba_odds_state.json
           if-no-files-found: error
           retention-days: 90
 

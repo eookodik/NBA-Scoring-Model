@@ -11,6 +11,7 @@ from statistics import mean, NormalDist, stdev
 
 from collect import write_csv
 from live_inputs import load_live_inputs
+from odds_api import OddsClient, apply_alternates, apply_main
 from slate_report import fanduel_totals, rating, write_slate
 from model import ET, grade, instant, number, read_csv, run
 from roi import (ALT_DEFAULT, compare, comparison_fields, historical_comparison, markdown_table,
@@ -229,7 +230,10 @@ def market_log(game, base, four, errors, quote):
         under_paper_qualifies=select(ff_under, blend_under, under_guardrail, OVER_SCREEN, BLEND_SCREEN),
         roi_main_p_win=main_win, roi_main_p_push=main_push, roi_alt_p_win=buy_win, roi_alt_p_push=buy_push,
         dk_log_open=opening, dk_current_or_close=line, dk_line_type=line_type,
-        dk_main_market_source=game.get("source") if archived else "ESPN DraftKings scoreboard" if line is not None else None,
+        dk_open_over_price=None if archived else number(game, "dk_pregame_open_over_price"),
+        dk_open_under_price=None if archived else number(game, "dk_pregame_open_under_price"),
+        dk_open_source=("ESPN DraftKings archive" if archived else "ESPN DraftKings opener") if opening is not None else None,
+        dk_main_market_source=game.get("source") if archived else (game.get("dk_pregame_market_source") or "ESPN DraftKings scoreboard") if line is not None else None,
         dk_main_captured_utc=None if archived else game.get("dk_pregame_capture_utc"),
         dk_line_delta=move, guardrail_status=guardrail, dk_log_buy_down=buy_down,
         dk_main_over_price=main_price, dk_main_break_even=break_even(main_price),
@@ -353,6 +357,15 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             row.update(market_log(game, base, four, errors, quotes.get(game_id, {})))
             fd = number(game, "report_fd_total")
             row["fd_total"] = fd
+            for field in ("fd_tracked_open", "fd_tracked_open_over_price", "fd_tracked_open_under_price", "fd_tracked_open_source"):
+                row[field] = game.get(field)
+            row["fd_market_source"] = ("The Odds API" if game.get("fd_api_current") is not None else "Odds & Markets") if fd is not None else None
+            for prefix in ("dk", "fd"):
+                for field in ("api_current", "api_over_price", "api_under_price", "api_observed_utc",
+                              "first_observed", "first_over_price", "first_under_price", "first_observed_utc",
+                              "api_alt_over_line", "api_alt_over_price", "api_alt_over_observed_utc",
+                              "api_alt_under_line", "api_alt_under_price", "api_alt_under_observed_utc"):
+                    row[f"{prefix}_{field}"] = game.get(f"{prefix}_{field}")
             for side, offset, guard in (("over", -3, "guardrail_status"), ("under", 3, "under_guardrail_status")):
                 target = fd + offset if fd is not None else None
                 cdf = probability if side == "over" else under_probability
@@ -464,6 +477,14 @@ def write_daily_log(path, rows, log_date):
               "market_blend_under_buy_up", "under_paper_qualifies",
               "roi_main_price", "roi_main_price_source", "roi_main_break_even", "roi_main_ev",
               "roi_alt_price", "roi_alt_price_source", "roi_alt_break_even", "roi_alt_ev")
+    fields += ("fd_total", "fd_market_source", "dk_open_source", "dk_open_over_price", "dk_open_under_price",
+               "fd_tracked_open", "fd_tracked_open_over_price", "fd_tracked_open_under_price", "fd_tracked_open_source")
+    fields += tuple(f"{prefix}_{field}" for prefix in ("dk", "fd") for field in (
+        "api_current", "api_over_price", "api_under_price", "api_observed_utc",
+        "first_observed", "first_over_price", "first_under_price", "first_observed_utc",
+        "api_alt_over_line", "api_alt_over_price", "api_alt_over_observed_utc",
+        "api_alt_under_line", "api_alt_under_price", "api_alt_under_observed_utc",
+    ))
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
@@ -588,6 +609,8 @@ def main():
     parser.add_argument("--roi-ledger", type=Path, help="Prior live ROI tracking snapshot, if available")
     parser.add_argument("--live-roi", action="store_true", help="Write the live tracker using --log-date")
     parser.add_argument("--fanduel-report", action="store_true", help="Write full slate from current FanDuel totals")
+    parser.add_argument("--odds-api", action="store_true", help="Use live NBA totals from The Odds API")
+    parser.add_argument("--odds-state", type=Path, help="Prior first-observed odds snapshot")
     parser.add_argument("--auto-pregame", action="store_true", help="Refresh today's ESPN injuries and odds before tip")
     parser.add_argument("--pregame-cache", type=Path, default=Path("cache"))
     parser.add_argument("--rolling-calibration", action="store_true", help="Include earlier post-benchmark finals in daily forecasts")
@@ -600,12 +623,19 @@ def main():
         write_csv(args.boxes, extract_boxes(games, args.extract_from))
     boxes = read_csv(args.boxes)
     slate = {r["game_id"]: r for r in read_csv(args.slate)} if args.slate else {}
-    quotes = read_alt_quotes(args.dk_alt_quotes, games) if args.dk_alt_quotes else {}
+    manual_quotes = read_alt_quotes(args.dk_alt_quotes, games) if args.dk_alt_quotes else {}
+    quotes = manual_quotes
     allow_new_picks = True
+    from datetime import datetime
+    client = OddsClient()
+    odds_state = {}
+    matched_odds = {}
+    previous_odds = {}
+    if args.odds_api and args.odds_state and args.odds_state.exists():
+        previous_odds = json.loads(args.odds_state.read_text())
     if args.auto_pregame:
         if args.log_date is None:
             parser.error("--auto-pregame requires --log-date")
-        from datetime import datetime
         allow_new_picks = False
         if args.log_date == datetime.now(ET).date():
             auto_slate, auto_quotes, allow_new_picks = load_live_inputs(games, args.pregame_cache, args.log_date)
@@ -614,17 +644,47 @@ def main():
     if args.fanduel_report:
         if args.log_date is None:
             parser.error("--fanduel-report requires --log-date")
-        totals = fanduel_totals(games, args.log_date)
+        fd_opening = {}
+        totals = fanduel_totals(games, args.log_date, opening_quotes=fd_opening)
         for game in games:
             game["report_fd_total"] = totals.get(game["game_id"])
+            game.update(fd_opening.get(game["game_id"], {}))
+    if args.odds_api and args.log_date == datetime.now(ET).date():
+        if previous_odds.get("date") == args.log_date.isoformat():
+            odds_state = previous_odds["games"]
+        if any(not game["home_points"] and instant(game["tip_utc"]) > datetime.now(ET)
+               and instant(game["tip_utc"]).astimezone(ET).date() == args.log_date for game in games):
+            matched_odds = apply_main(games, client.totals(args.log_date), args.log_date, odds_state)
+            for key, (game, _) in matched_odds.items():
+                if (key not in manual_quotes and key in quotes and game.get("dk_api_current") is not None
+                        and number(quotes[key], "dk_alt_over_line") != game["dk_api_current"] - 3):
+                    quotes.pop(key)
     rows = evaluate(games, boxes, slate, args.benchmark_end, quotes=quotes, rolling_calibration=args.rolling_calibration)
+    if args.odds_api and args.auto_pregame and allow_new_picks and matched_odds:
+        candidates = [
+            r["game_id"] for r in rows if r["game_id"] in matched_odds
+            and (r["roi_qualifies"] or r["under_paper_qualifies"]
+                 or select(r["fd_over_probability"], r["fd_over_blend"], r["guardrail_status"], OVER_SCREEN, BLEND_SCREEN)
+                 or select(r["fd_under_probability"], r["fd_under_blend"], r["under_guardrail_status"], OVER_SCREEN, BLEND_SCREEN))
+        ]
+        if candidates and client.can_spend():
+            auto_api_quotes = apply_alternates(client, matched_odds, candidates)
+            quotes = quotes | auto_api_quotes | manual_quotes
+            rows = evaluate(games, boxes, slate, args.benchmark_end, quotes=quotes,
+                            rolling_calibration=args.rolling_calibration)
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.odds_api and args.log_date is not None:
+        state_to_save = ({"date": args.log_date.isoformat(), "games": odds_state}
+                         if args.log_date == datetime.now(ET).date() else previous_odds)
+        (args.out / "nba_odds_state.json").write_text(json.dumps(state_to_save, indent=2) + "\n")
     write_csv(args.out / "walk_forward.csv", rows)
     if args.log_date:
         write_daily_log(args.out / "daily_market_log.csv", rows, args.log_date)
     if args.fanduel_report:
         write_slate(args.out / "daily_slate.md", rows, args.log_date)
     metrics = review(rows, args.benchmark_end)
+    if args.odds_api:
+        metrics["odds_api"] = client.summary()
     if args.live_roi:
         if args.log_date is None:
             parser.error("--live-roi requires --log-date")

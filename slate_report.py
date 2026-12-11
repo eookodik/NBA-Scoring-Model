@@ -33,7 +33,7 @@ def read_board(page, day):
     raise ValueError("FanDuel totals board not found")
 
 
-def fanduel_totals(games, day, *, now=None, events=None):
+def fanduel_totals(games, day, *, now=None, events=None, opening_quotes=None):
     if events is None:
         try:
             request = Request(source_url(day), headers={"User-Agent": "Mozilla/5.0"})
@@ -52,10 +52,15 @@ def fanduel_totals(games, day, *, now=None, events=None):
         if abs(instant(event["startsAt"]) - tip) > timedelta(minutes=15):
             continue
         selections = {}
+        openers = {}
         for row in event["rows"]:
             side = row.get("selectionKey")
             if side not in {"ou-over", "ou-under"}:
                 continue
+            if row.get("openerVenue") == "fanduel":
+                price = re.fullmatch(r"(\d+(?:\.\d+)?)\s+([+−-]\d+)", row.get("openerText") or "")
+                if price:
+                    openers[side] = float(price[1]), int(price[2].replace("−", "-"))
             for cell in row["cells"]:
                 if cell["venue"] != "fanduel" or not cell["listed"] or cell.get("format") != "american":
                     continue
@@ -65,6 +70,13 @@ def fanduel_totals(games, day, *, now=None, events=None):
                 point = number(cell, "venueLine")
                 if point is not None and isfinite(point) and 0 < point < 400:
                     selections.setdefault(side, set()).add(point)
+        if opening_quotes is not None and openers and len({line for line, _ in openers.values()}) == 1:
+            opening_quotes[game["game_id"]] = dict(
+                fd_tracked_open=next(iter(openers.values()))[0],
+                fd_tracked_open_over_price=openers.get("ou-over", (None, None))[1],
+                fd_tracked_open_under_price=openers.get("ou-under", (None, None))[1],
+                fd_tracked_open_source="Odds & Markets · reported FanDuel opener",
+            )
         over, under = selections.get("ou-over"), selections.get("ou-under")
         if over and over == under and len(over) == 1:
             totals[game["game_id"]] = over.pop()
@@ -132,7 +144,7 @@ def write_slate(path, rows, day):
                      f'{rated(row, "over")} | {alt(row, "under")} | {rated(row, "under")} | {details} |')
     if not slate:
         lines.append("| — | No games in this slate | — | — | — | — | — | — | — |")
-    lines.extend(["", f"[FanDuel main totals via Odds & Markets]({source_url(day)}). "
+    lines.extend(["", f"FanDuel main totals use The Odds API when available, with [Odds & Markets]({source_url(day)}) as a fallback. "
                   "Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. "
                   "Unders are paper picks. A dash marks an unavailable or stale FanDuel quote."])
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
