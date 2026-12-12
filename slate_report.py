@@ -2,11 +2,14 @@
 
 from datetime import datetime, timedelta, timezone
 import json
-from math import isfinite
+from itertools import combinations
+from math import isfinite, prod
 import re
 from urllib.request import Request, urlopen
 
-from model import instant, number
+from model import ET, instant, number
+
+TOP_RATINGS = {"PLAY", "STRONG LEAN"}
 
 TEAM_NAMES = dict(
     ATL="Hawks", BOS="Celtics", BKN="Nets", CHA="Hornets", CHI="Bulls", CLE="Cavaliers",
@@ -106,21 +109,84 @@ def injury_summary(row):
     return source
 
 
-def write_slate(path, rows, day):
-    slate = [r for r in rows if r["forecast_date_et"] == day.isoformat()]
-    lines = [f"## NBA pre-tip slate · {day.isoformat()}", "", "### PLAY and STRONG LEAN", ""]
+def matchup_name(row):
+    return f'{TEAM_NAMES.get(row["away"], row["away"])} @ {TEAM_NAMES.get(row["home"], row["home"])}'
+
+
+def top_picks(slate):
     picks = []
     for row in slate:
-        matchup = f'{TEAM_NAMES.get(row["away"], row["away"])} @ {TEAM_NAMES.get(row["home"], row["home"])}'
-        for side, label in (("over", "Over"), ("under", "Under (paper)")):
+        for side in ("over", "under"):
             level = row[f"fd_{side}_rating"]
-            if level in {"PLAY", "STRONG LEAN"}:
-                picks.append(f'- **{level}** · {matchup} {label} {row[f"fd_{side}_target"]:g}')
-    lines.extend(picks or ["No PLAY or STRONG LEAN at the available FanDuel totals."])
+            chance = row[f"fd_{side}_probability"]
+            target = row[f"fd_{side}_target"]
+            if level in TOP_RATINGS and chance is not None and target is not None:
+                picks.append((row["game_id"], matchup_name(row), side, level, target, chance))
+    return picks
+
+
+def suggested_parlays(picks):
+    tickets = [
+        (prod(leg[5] for leg in legs), legs)
+        for size in (2, 3) for legs in combinations(picks, size)
+        if len({leg[0] for leg in legs}) == size
+    ]
+    tickets.sort(key=lambda item: -item[0])
+    selected = []
+    used = set()
+    for score, legs in tickets:
+        games = {leg[0] for leg in legs}
+        if games.isdisjoint(used):
+            selected.append((score, legs))
+            used.update(games)
+            if len(selected) == 2:
+                break
+    return selected
+
+
+def actual_alt_prices(row):
+    offers = []
+    for side in ("over", "under"):
+        target = row[f"fd_{side}_target"]
+        if target is None:
+            continue
+        for book, code in (("FanDuel", "fd"), ("DraftKings", "dk")):
+            line = row.get(f"{code}_api_alt_{side}_line")
+            price = row.get(f"{code}_api_alt_{side}_price")
+            if code == "dk" and side == "over" and line is None:
+                line, price = row.get("dk_actual_alt_line"), row.get("dk_actual_alt_price")
+            if line == target and price is not None:
+                offers.append(f"{book} {side.title()} {target:g} {int(price):+d}")
+    return " / ".join(offers) or "—"
+
+
+def write_slate(path, rows, day, *, generated=None):
+    now = generated or datetime.now(ET)
+    slate = [r for r in rows if r["forecast_date_et"] == day.isoformat()]
+    first = min((instant(r["tip_et"]) for r in slate), default=None)
+    if first is None:
+        stage = "No scheduled games"
+    elif now >= first:
+        stage = "Post-tip snapshot"
+    elif first - now <= timedelta(minutes=45):
+        stage = "Pre-tip refresh"
+    else:
+        stage = "Early preview"
+    lines = [
+        f"# NBA daily picks · {day.isoformat()}", "",
+        f"{stage} · Updated {now.astimezone(ET):%Y-%m-%d %I:%M %p} ET", "",
+        "## PLAY and STRONG LEAN", "",
+    ]
+    picks = top_picks(slate)
+    for _, matchup, side, level, target, chance in picks:
+        label = "Over" if side == "over" else "Under (paper)"
+        lines.append(f"- **{level}** · {matchup} {label} {target:g} · {chance:.1%}")
+    if not picks:
+        lines.append("No PLAY or STRONG LEAN at the available FanDuel totals.")
     lines.extend([
-        "", "### Full slate", "",
-        "| Tip ET | Matchup | FD total | Model total | Over -3 model % | Over rating | Under +3 model % | Under rating | injury_source summary |",
-        "|---|---|---:|---:|---|---|---|---|---|",
+        "", "## Full slate", "",
+        "| Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments |",
+        "|---|---|---:|---:|---|---|---|---|---|---|",
     ])
 
     def alt(row, side):
@@ -136,15 +202,24 @@ def write_slate(path, rows, day):
         return label + (" · blocked" if row["fd_total"] is not None and row[guard] == "BLOCKED" else "")
 
     for row in slate:
-        matchup = f'{TEAM_NAMES.get(row["away"], row["away"])} @ {TEAM_NAMES.get(row["home"], row["home"])}'
         total = f'{row["fd_total"]:g}' if row["fd_total"] is not None else "—"
         tip = instant(row["tip_et"]).strftime("%I:%M %p").lstrip("0")
         details = injury_summary(row).replace("|", "/").replace("\n", " ")
-        lines.append(f'| {tip} | {matchup} | {total} | {row["four_factors"]:.1f} | {alt(row, "over")} | '
-                     f'{rated(row, "over")} | {alt(row, "under")} | {rated(row, "under")} | {details} |')
+        lines.append(f'| {tip} | {matchup_name(row)} | {total} | {row["four_factors"]:.1f} | {alt(row, "over")} | '
+                     f'{rated(row, "over")} | {alt(row, "under")} | {rated(row, "under")} | {actual_alt_prices(row)} | {details} |')
     if not slate:
-        lines.append("| — | No games in this slate | — | — | — | — | — | — | — |")
-    lines.extend(["", f"FanDuel main totals use The Odds API when available, with [Odds & Markets]({source_url(day)}) as a fallback. "
+        lines.append("| — | No games in this slate | — | — | — | — | — | — | — | — |")
+    lines.extend(["", f"Market totals are FanDuel via The Odds API or the [public fallback]({source_url(day)}). "
                   "Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. "
-                  "Unders are paper picks. A dash marks an unavailable or stale FanDuel quote."])
+                  "Unders are paper picks. A dash marks an unavailable value or exact alternate price.", "",
+                  "## Suggested daily parlays", ""])
+    tickets = suggested_parlays(picks)
+    if not tickets:
+        lines.append("No parlay. At least two distinct games need a PLAY or STRONG LEAN.")
+    for index, (score, legs) in enumerate(tickets, 1):
+        labels = [f"{leg[1]} {leg[2].title()} {leg[4]:g} ({leg[3]})" for leg in legs]
+        lines.append(f"- **Parlay {index} · {score:.1%} estimated** · " + " + ".join(labels))
+    if tickets:
+        lines.extend(["", "Paper estimates multiply the individual Four Factors probabilities under an independence assumption. "
+                      "Check that the listed alternates are available before use."])
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

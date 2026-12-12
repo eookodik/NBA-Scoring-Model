@@ -1,5 +1,7 @@
 # NBA Over Model V1.0
 
+[Today’s NBA picks and parlays](results/README.md) · [Permanent NBA model instructions](NBA_INSTRUCTIONS.md)
+
 Independent NBA team scores and game totals, with a rolling 2026–27 audit and FanDuel Over-only slate output. Python 3.10 or newer with the standard library. Run the commands from the extracted folder. The included data covers October 20 through December 7, 2026 ET.
 
 ## Files

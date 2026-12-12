@@ -27,7 +27,7 @@ on:
         required: false
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 concurrency:
@@ -202,3 +202,28 @@ jobs:
         if: steps.gate.outputs.refresh == 'true'
         run: |
           cat nba-output/reports/ppp/roi_summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the current NBA picks report
+        if: steps.gate.outputs.refresh == 'true' && github.ref == 'refs/heads/main'
+        env:
+          NBA_REPORT_DATE: ${{ steps.dates.outputs.end }}
+        run: |
+          set -euo pipefail
+          today=$(TZ=America/New_York date +%F)
+          if [ "$NBA_REPORT_DATE" != "$today" ]; then
+            exit 0
+          fi
+          report=nba-output/reports/ppp/daily_slate.md
+          if grep -q '^Post-tip snapshot' "$report"; then
+            exit 0
+          fi
+          git fetch origin main
+          git merge --ff-only origin/main
+          mkdir -p results
+          cp "$report" results/README.md
+          git add -- results/README.md
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Publish NBA picks for $NBA_REPORT_DATE"
+            git push origin HEAD:main
+          fi
