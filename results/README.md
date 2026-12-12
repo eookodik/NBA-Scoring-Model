@@ -1,7 +1,32 @@
 # NBA daily picks · 2026-12-12
 
-Today's automated report is pending. The model publishes a timestamped preview or pre-tip report here when the next same-day run completes.
+Early preview · Updated 2026-12-12 08:23 AM ET
+
+## PLAY and STRONG LEAN
+
+- **PLAY** · Bucks @ Grizzlies Under (paper) 228.5 · 69.0%
+- **STRONG LEAN** · Hornets @ Wizards Over 214.5 · 57.1%
+- **PLAY** · Magic @ 76ers Under (paper) 218.5 · 65.7%
+- **PLAY** · Warriors @ Cavaliers Under (paper) 236.5 · 66.7%
+
+## Full slate
+
+| Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments |
+|---|---|---:|---:|---|---|---|---|---|---|
+| 5:00 PM | Bucks @ Grizzlies | 225.5 | 218.8 | 222.5 · 40.5% / 50.8% | PASS | 228.5 · 69.0% / 61.8% | PLAY | — | home Ty Jerome: Out, 21.9 PPG, 29.2 MPG, 19 GP, −2.5 pts / home Cameron Boozer: Out, 16.6 PPG, 30.8 MPG, 16 GP, −1.5 pts / away Kyle Kuzma: Out, 12.7 PPG, 27.4 MPG, 23 GP, −0.75 pts |
+| 7:00 PM | Hornets @ Wizards | 217.5 | 220.6 | 214.5 · 57.1% / 52.9% | STRONG LEAN | 220.5 · 53.1% / 59.9% | PASS · blocked | — | ESPN reviewed, no point deduction |
+| 7:30 PM | Magic @ 76ers | 215.5 | 211.0 | 212.5 · 44.1% / 52.0% | PASS · blocked | 218.5 · 65.7% / 60.7% | PLAY | — | home Jaylen Brown: Out, 21.4 PPG, 33.2 MPG, 16 GP, −2.5 pts / away Paolo Banchero: Out, 24.5 PPG, 33.5 MPG, 2 GP, −2.5 pts |
+| 8:00 PM | Warriors @ Cavaliers | 233.5 | 228.3 | 230.5 · 43.0% / 51.6% | PASS · blocked | 236.5 · 66.7% / 61.1% | PLAY | — | ESPN reviewed, no point deduction |
+| 8:30 PM | Knicks @ Heat | 223.5 | 228.0 | 220.5 · 59.4% / 58.4% | PASS · blocked | 226.5 · 50.7% / 54.4% | LEAN | — | ESPN reviewed, no point deduction |
+| 9:00 PM | Timberwolves @ Suns | 216.5 | 220.0 | 213.5 · 57.8% / 61.0% | PASS · blocked | 219.5 · 52.3% / 51.7% | PASS | — | away LaMelo Ball: Out, 17.3 PPG, 28.5 MPG, 19 GP, −1.5 pts / away Anthony Edwards: Out, 33.2 PPG, 33.8 MPG, 4 GP, −2.5 pts |
+| 9:30 PM | Nuggets @ Jazz | 235.5 | 225.4 | 232.5 · 35.0% / 41.1% | PASS | 238.5 · 73.9% / 70.8% | PASS · blocked | — | home Jaren Jackson Jr.: Out, 16.2 PPG, 26.0 MPG, 4 GP, −1.5 pts |
+| 10:00 PM | Hawks @ Trail Blazers | 228.5 | 216.2 | 225.5 · 31.6% / 41.5% | PASS | 231.5 · 76.9% / 70.4% | PASS · blocked | — | home Jrue Holiday: Out, 13.8 PPG, 28.1 MPG, 22 GP, −0.75 pts / home Damian Lillard: Out, 20.9 PPG, 30.0 MPG, 18 GP, −2.5 pts / away CJ McCollum: Out, 14.5 PPG, 26.4 MPG, 14 GP, −1.5 pts |
+
+Market totals are FanDuel via The Odds API or the [public fallback](https://oddsandmarkets.com/odds/nba?date=2026-12-12&market=total). Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. Unders are paper picks. A dash marks an unavailable value or exact alternate price.
 
 ## Suggested daily parlays
 
-Pending the current slate report.
+- **Parlay 1 · 46.0% estimated** · Bucks @ Grizzlies Under 228.5 (PLAY) + Warriors @ Cavaliers Under 236.5 (PLAY)
+- **Parlay 2 · 37.5% estimated** · Hornets @ Wizards Over 214.5 (STRONG LEAN) + Magic @ 76ers Under 218.5 (PLAY)
+
+Paper estimates multiply the individual Four Factors probabilities under an independence assumption. Check that the listed alternates are available before use.
