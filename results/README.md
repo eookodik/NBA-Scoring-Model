@@ -1,19 +1,19 @@
 # NBA daily picks · 2026-12-15
 
-Early preview · Updated 2026-12-15 11:56 AM ET
+Early preview · Updated 2026-12-15 06:47 PM ET
 
 ## PLAY and STRONG LEAN
 
-- **STRONG LEAN** · Spurs @ Cavaliers Under (paper) 227.5 · 59.2%
+No PLAY or STRONG LEAN at the available FanDuel totals.
 
 ## Full slate
 
 | Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments |
 |---|---|---:|---:|---|---|---|---|---|---|
-| 8:00 PM | Spurs @ Cavaliers | 224.5 | 223.5 | 221.5 · 50.9% / 58.2% | PASS · blocked | 227.5 · 59.2% / 54.6% | STRONG LEAN | — | away De'Aaron Fox: Out, 12.3 PPG, 29.3 MPG, 23 GP, −0.75 pts |
-| 11:00 PM | Nuggets @ Trail Blazers | 234.5 | 224.3 | 231.5 · 35.6% / 42.1% | PASS | 237.5 · 73.4% / 69.9% | PASS · blocked | — | home Jrue Holiday: Out, 13.8 PPG, 28.1 MPG, 22 GP, −0.75 pts / home Damian Lillard: Out, 20.9 PPG, 30.0 MPG, 18 GP, −2.5 pts |
+| 8:00 PM | Spurs @ Cavaliers | 222.5 | 223.7 | 219.5 · 54.8% / 62.5% | PASS · blocked | 225.5 · 55.4% / 50.2% | PASS (paper) | — | away Dylan Harper: Out, 18.5 PPG, 30.1 MPG, 21 GP, 2 missed in last 7 (0 unknown), −0.5 pts |
+| 11:00 PM | Nuggets @ Trail Blazers | 234.5 | 227.5 | 231.5 · 40.9% / 43.9% | PASS | 237.5 · 68.7% / 68.4% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction |
 
-Market totals are FanDuel via The Odds API or the [public fallback](https://oddsandmarkets.com/odds/nba?date=2026-12-15&market=total). Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. Unders are paper picks. A dash marks an unavailable value or exact alternate price.
+Market totals are FanDuel via The Odds API or the [public fallback](https://oddsandmarkets.com/odds/nba?date=2026-12-15&market=total). Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. Under guardrails also block raw model totals more than 6 points below the current DraftKings line. A dash marks an unavailable value or exact alternate price.
 
 ## Suggested daily parlays
 
