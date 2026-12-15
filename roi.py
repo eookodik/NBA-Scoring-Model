@@ -166,7 +166,7 @@ def paper_markdown(over, under):
         lines.append(f"| {flag} | {o['main']['picks']} | {grade_cell(o['main'])} | {grade_cell(o['alt'])} | "
                      f"{u['main']['picks']} | {grade_cell(u['main'])} | {grade_cell(u['alt'])} |")
     lines.extend(["", "These are paper hit rates at the frozen thresholds, regardless of quote availability. "
-                  "Under qualification uses main +3 and blocks moves at or above +1.0. "
+                  "Under qualification uses main +3, blocks moves at or above +1.0, and blocks raw model totals more than 6 points below DraftKings. "
                   "Unknown marks older picks without an injury flag.", ""])
     return "\n".join(lines)
 

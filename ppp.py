@@ -200,7 +200,10 @@ def market_log(game, base, four, errors, quote):
     guardrail = "UNAVAILABLE" if move is None else "BLOCKED" if move <= ANTI_STEAM_POINTS else "PASS"
     buy_down = line - 3 if line is not None else None
     buy_up = line + 3 if line is not None else None
-    under_guardrail = "UNAVAILABLE" if move is None else "BLOCKED" if move >= 1.0 else "PASS"
+    under_guardrail = (
+        "BLOCKED" if (move is not None and move >= 1.0) or (line is not None and four < line - DIVERGENCE_POINTS)
+        else "UNAVAILABLE" if move is None or line is None else "PASS"
+    )
     blend = OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four if opening is not None else None
     alt_line, alt_price, stake = (number(quote, key) for key in ("dk_alt_over_line", "dk_alt_over_price", "placed_stake"))
     paper_alt_quote = alt_price if alt_line == buy_down else None

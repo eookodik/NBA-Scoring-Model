@@ -116,20 +116,20 @@ def matchup_name(row):
 def top_picks(slate):
     picks = []
     for row in slate:
-        for side in ("over", "under"):
-            level = row[f"fd_{side}_rating"]
-            chance = row[f"fd_{side}_probability"]
-            target = row[f"fd_{side}_target"]
-            if level in TOP_RATINGS and chance is not None and target is not None:
-                picks.append((row["game_id"], matchup_name(row), side, level, target, chance))
+        level = row["fd_over_rating"]
+        chance = row["fd_over_probability"]
+        target = row["fd_over_target"]
+        if level in TOP_RATINGS and chance is not None and target is not None:
+            picks.append((row["game_id"], matchup_name(row), "over", level, target, chance))
     return picks
 
 
 def suggested_parlays(picks):
     tickets = [
         (prod(leg[5] for leg in legs), legs)
-        for size in (2, 3) for legs in combinations(picks, size)
-        if len({leg[0] for leg in legs}) == size
+        for legs in combinations(picks, 2)
+        if all(leg[2] == "over" and leg[3] in TOP_RATINGS for leg in legs)
+        and len({leg[0] for leg in legs}) == 2
     ]
     tickets.sort(key=lambda item: -item[0])
     selected = []
@@ -179,8 +179,7 @@ def write_slate(path, rows, day, *, generated=None):
     ]
     picks = top_picks(slate)
     for _, matchup, side, level, target, chance in picks:
-        label = "Over" if side == "over" else "Under (paper)"
-        lines.append(f"- **{level}** · {matchup} {label} {target:g} · {chance:.1%}")
+        lines.append(f"- **{level}** · {matchup} Over {target:g} · {chance:.1%}")
     if not picks:
         lines.append("No PLAY or STRONG LEAN at the available FanDuel totals.")
     lines.extend([
@@ -199,7 +198,7 @@ def write_slate(path, rows, day, *, generated=None):
     def rated(row, side):
         label = row[f"fd_{side}_rating"]
         guard = "guardrail_status" if side == "over" else "under_guardrail_status"
-        return label + (" · blocked" if row["fd_total"] is not None and row[guard] == "BLOCKED" else "")
+        return label + (" (paper)" if side == "under" else "") + (" · blocked" if row["fd_total"] is not None and row[guard] == "BLOCKED" else "")
 
     for row in slate:
         total = f'{row["fd_total"]:g}' if row["fd_total"] is not None else "—"
@@ -211,7 +210,9 @@ def write_slate(path, rows, day, *, generated=None):
         lines.append("| — | No games in this slate | — | — | — | — | — | — | — | — |")
     lines.extend(["", f"Market totals are FanDuel via The Odds API or the [public fallback]({source_url(day)}). "
                   "Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. "
-                  "Unders are paper picks. A dash marks an unavailable value or exact alternate price.", "",
+                  "Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. "
+                  "Under guardrails also block raw model totals more than 6 points below the current DraftKings line. "
+                  "A dash marks an unavailable value or exact alternate price.", "",
                   "## Suggested daily parlays", ""])
     tickets = suggested_parlays(picks)
     if not tickets:

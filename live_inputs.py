@@ -20,26 +20,44 @@ def gate(tips, now):
 
 def player_rates(games, cache, today, cutoff):
     totals = defaultdict(lambda: [0, 0., 0])
-    for game in games:
+    recent = defaultdict(list)
+    for game in sorted(games, key=lambda row: (instant(row["tip_utc"]), row["game_id"])):
         if not game["home_points"] or instant(game["tip_utc"]).astimezone(ET).date() >= today:
             continue
+        game_players = {game["away"]: None, game["home"]: None}
         path = cache / "boxes" / f"{game['game_id']}.json"
         if not path.exists():
+            for team in game_players:
+                recent[team].append(None)
             continue
         payload = json.loads(path.read_bytes())
         final = next((play.get("wallclock") for play in reversed(payload.get("plays", []))
                       if play.get("text") == "End of Game" and play.get("wallclock")), None)
-        if not final or instant(final) >= cutoff:
+        if not final:
+            for team in game_players:
+                recent[team].append(None)
+            continue
+        if instant(final) >= cutoff:
             continue
         for team in payload["boxscore"].get("players", []):
+            abbreviation = team["team"]["abbreviation"]
+            if abbreviation not in game_players:
+                continue
             for group in team["statistics"]:
                 labels = group.get("keys", [])
-                if "points" not in labels or "minutes" not in labels:
+                if "points" not in labels or "minutes" not in labels or not group.get("athletes"):
                     continue
+                if game_players[abbreviation] is None:
+                    game_players[abbreviation] = (set(), set())
+                played, unknown = game_players[abbreviation]
                 min_index, pts_index = labels.index("minutes"), labels.index("points")
                 for athlete in group["athletes"]:
+                    player_id = str(athlete["athlete"]["id"])
                     stats = athlete.get("stats", [])
-                    if athlete.get("didNotPlay") or len(stats) <= max(min_index, pts_index):
+                    if athlete.get("didNotPlay"):
+                        continue
+                    if len(stats) <= max(min_index, pts_index):
+                        unknown.add(player_id)
                         continue
                     raw_minutes = stats[min_index]
                     try:
@@ -50,26 +68,32 @@ def player_rates(games, cache, today, cutoff):
                             minutes = float(raw_minutes)
                         points = int(stats[pts_index])
                     except (TypeError, ValueError):
+                        unknown.add(player_id)
                         continue
                     # Zero can be a rounded-down appearance in ESPN's player box.
-                    entry = totals[str(athlete["athlete"]["id"])]
+                    played.add(player_id)
+                    entry = totals[player_id]
                     entry[0] += points
                     entry[1] += minutes
                     entry[2] += 1
-    return {key: (points / games_played, minutes / games_played, games_played)
-            for key, (points, minutes, games_played) in totals.items()}
+        for team, players in game_players.items():
+            recent[team].append(players)
+    rates = {key: (points / games_played, minutes / games_played, games_played)
+             for key, (points, minutes, games_played) in totals.items()}
+    return rates, {team: games[-7:] for team, games in recent.items()}
 
 
 def penalty(ppg, status):
-    full = 2.5 if ppg >= 20 else 1.5 if ppg >= 14 else .75 if ppg >= 10 else 0
+    full = 1.0 if ppg >= 20 else .5 if ppg >= 14 else 0
     return full if status == "Out" else full / 2
 
 
-def injury_override(payload, comp, rates, capture, game_id, order):
+def injury_override(payload, comp, rates, recent, capture, game_id, order):
     source = f"{API}/summary?event={game_id}"
     if not isinstance(payload.get("injuries"), list):
         return dict(injury_auto_status="UNAVAILABLE")
     sides = {str(r["team"]["id"]): r["homeAway"] for r in comp["competitors"]}
+    teams = {r["homeAway"]: r["team"]["abbreviation"] for r in comp["competitors"]}
     adjustments = {"home": 0., "away": 0.}
     latest = {}
     notes = []
@@ -94,9 +118,18 @@ def injury_override(payload, comp, rates, capture, game_id, order):
             notes.append(f"{side} {label}: {status}, no prior player box rate")
             continue
         ppg, mpg, games_played = rates[player_id]
-        points = penalty(ppg, status)
+        history = recent.get(teams[side], [])
+        missed = sum(player_id not in played and player_id not in unknown
+                     for entry in history if entry is not None for played, unknown in [entry])
+        points = 0 if missed >= 4 else penalty(ppg, status)
         adjustments[side] -= points
-        notes.append(f"{side} {label}: {status}, {ppg:.1f} PPG, {mpg:.1f} MPG, {games_played} GP, −{points:g} pts")
+        incomplete = sum(entry is None or player_id in entry[1] for entry in history)
+        notes.append(f"{side} {label}: {status}, {ppg:.1f} PPG, {mpg:.1f} MPG, {games_played} GP, "
+                     f"{missed} missed in last {len(history)} ({incomplete} unknown), −{points:g} pts")
+    for side, points in adjustments.items():
+        if points < -2.5:
+            notes.append(f"{side}: team deduction capped at −2.5 pts")
+            adjustments[side] = -2.5
     detail = " | ".join(notes) or "No Out/Doubtful players listed by ESPN"
     return dict(slate_order=str(order), injury_review="Adjusted" if any(adjustments.values()) else "Clear",
                 injury_review_utc=capture.isoformat(), injury_source=f"ESPN {source} | {detail}",
@@ -135,7 +168,7 @@ def load_live_inputs(games, cache, today):
     in_window = first is not None and 0 < (first - now).total_seconds() <= 45 * 60
     if not pending:
         return {}, {}, in_window
-    rates = player_rates(games, cache, today, now)
+    rates, recent = player_rates(games, cache, today, now)
 
     def refresh(item):
         order, game = item
@@ -156,7 +189,7 @@ def load_live_inputs(games, cache, today):
                 game.update({key: value for key, value in market.items() if value is not None})
             current = number(game, "dk_pregame_current")
             alt = exact_dk_alt(data, current - 3 if current is not None else None, capture, key)
-            injury = injury_override(data, comp, rates, capture, key, order)
+            injury = injury_override(data, comp, rates, recent, capture, key, order)
             game["injury_auto_status"] = injury.pop("injury_auto_status")
             return key, injury, alt
         except (OSError, KeyError, TypeError, ValueError, IndexError) as err:
