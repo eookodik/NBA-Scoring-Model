@@ -1,6 +1,6 @@
 # NBA daily picks · 2026-12-15
 
-Early preview · Updated 2026-12-15 06:47 PM ET
+Pre-tip refresh · Updated 2026-12-15 07:35 PM ET
 
 ## PLAY and STRONG LEAN
 
