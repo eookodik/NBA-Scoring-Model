@@ -1,7 +1,5 @@
 # NBA performance
 
-Initial scores from the ESPN collector in NBA-Model-Reports artifact run 50095187471 (2026-12-17); the scheduled grader refreshes them from the ESPN scoreboard.
-
 As of 2026-12-17 ET. Last Night and Last 7 Days use slate dates and exclude today.
 Win % = wins / (wins + losses); pushes and pending games are excluded. Final totals include overtime.
 Unders are paper-only; alternate availability and prices are not guaranteed.
