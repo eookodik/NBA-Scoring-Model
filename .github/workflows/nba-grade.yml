@@ -1,0 +1,54 @@
+name: Grade NBA picks
+
+on:
+  schedule:
+    - cron: "15 13 * * *"
+    - cron: "15 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nba-model-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check Eastern schedule
+        id: gate
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from datetime import datetime, timedelta
+          from zoneinfo import ZoneInfo
+
+          schedule = os.environ["SCHEDULE"]
+          offset = datetime.now(ZoneInfo("America/New_York")).utcoffset()
+          run = not schedule or (schedule == "15 13 * * *" and offset == -timedelta(hours=5)) or (schedule == "15 12 * * *" and offset == -timedelta(hours=4))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"run={str(run).lower()}", file=out)
+          PY
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+      - name: Grade published recommendations
+        if: steps.gate.outputs.run == 'true'
+        run: python3 grade_nba.py
+      - name: Commit performance report
+        if: steps.gate.outputs.run == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          git add data/nba_settled_log.csv results/NBA_PERFORMANCE.md
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Update NBA performance ledger"
+            git push origin HEAD:main
+          fi
