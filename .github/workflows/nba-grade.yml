@@ -49,6 +49,7 @@ jobs:
           git add data/nba_settled_log.csv results/NBA_PERFORMANCE.md
           if ! git diff --cached --quiet; then
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "Update NBA performance ledger"
+              commit -m "Update NBA performance ledger" \
+              -m "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>"
             git push origin HEAD:main
           fi
