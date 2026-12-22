@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import mean, NormalDist, stdev
 
 from collect import write_csv
-from live_inputs import load_live_inputs
+from live_inputs import heavy_starters, load_live_inputs
 from odds_api import OddsClient, apply_alternates, apply_main, restore_verified_openers
 from slate_report import fanduel_totals, rating, write_slate
 from model import ET, grade, instant, number, read_csv, run
@@ -256,9 +256,9 @@ def market_log(game, base, four, errors, quote):
     )
 
 
-def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_calibration=False):
+def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_calibration=False, workload=None):
     quotes = quotes or {}
-    v1, _ = run(games, overrides, include_baseline_sides=True)
+    v1, _ = run(games, overrides, include_baseline_sides=True, workload=workload)
     reference = {row["game_id"]: row for row in v1}
     indexed_boxes = {(row["game_id"], row["side"]): row for row in boxes}
     if len(indexed_boxes) != len(boxes):
@@ -298,7 +298,7 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                 side_results[side] = projected_score(
                     attack, defense, league, ft_pct, league_ppp, base["pace"],
                     base[f"{side}_back_to_back"], 0 if game["neutral"] == "1" else venue,
-                    base[f"{side}_adjustment"], ot,
+                    base[f"{side}_adjustment"] + base[f"{side}_fatigue_adjustment"], ot,
                 )
             af, hf = (side_results[s][0] for s in ("away", "home"))
             four = af + hf
@@ -324,6 +324,10 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                        stats_cutoff_utc=cutoff.isoformat(), away=away, home=home, away_actual=base["away_final"],
                        home_actual=base["home_final"], actual_total=actual, pace=base["pace"],
                        away_b2b=base["away_back_to_back"], home_b2b=base["home_back_to_back"],
+                       away_rest_tag=base["away_rest_tag"], home_rest_tag=base["home_rest_tag"],
+                       away_heavy_starters=base["away_heavy_starters"], home_heavy_starters=base["home_heavy_starters"],
+                       away_fatigue_adjustment=base["away_fatigue_adjustment"],
+                       home_fatigue_adjustment=base["home_fatigue_adjustment"],
                        injury_review=base["injury_review"], injury_source=base["injury_source"],
                        injury_review_utc=base["injury_review_utc"], injury_auto_status=game.get("injury_auto_status"),
                        injury_adjusted="Yes" if base["away_adjustment"] or base["home_adjustment"] else "No",
@@ -475,6 +479,8 @@ def write_daily_log(path, rows, log_date):
               "dk_actual_alt_result", "placed_stake", "settled_profit", "roi_qualifies", "injury_adjusted",
               "injury_review", "injury_source", "injury_review_utc", "injury_auto_status",
               "away_injury_adjustment", "home_injury_adjustment",
+              "away_rest_tag", "home_rest_tag", "away_heavy_starters", "home_heavy_starters",
+              "away_fatigue_adjustment", "home_fatigue_adjustment",
               "dk_paper_alt_line", "dk_paper_alt_price", "dk_paper_alt_price_source",
               "dk_under_buy_up", "under_guardrail_status", "ff_under_standard", "ff_under_buy_up",
               "market_blend_under_buy_up", "under_paper_qualifies",
@@ -664,7 +670,8 @@ def main():
                 if (key not in manual_quotes and key in quotes and game.get("dk_api_current") is not None
                         and number(quotes[key], "dk_alt_over_line") != game["dk_api_current"] - 3):
                     quotes.pop(key)
-    rows = evaluate(games, boxes, slate, args.benchmark_end, quotes=quotes, rolling_calibration=args.rolling_calibration)
+    rows = evaluate(games, boxes, slate, args.benchmark_end, quotes=quotes, rolling_calibration=args.rolling_calibration,
+                    workload=heavy_starters(games, args.pregame_cache))
     if args.odds_api and args.auto_pregame and allow_new_picks and matched_odds:
         candidates = [
             r["game_id"] for r in rows if r["game_id"] in matched_odds

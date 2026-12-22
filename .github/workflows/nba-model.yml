@@ -18,6 +18,8 @@ on:
     - cron: "23 10 * * *"
       timezone: "America/New_York"
     - cron: "30 23 * * *"
+    - cron: "15 18 * * *"
+      timezone: "America/New_York"
     - cron: "7,22,37,52 9-22 * * *"
       timezone: "America/New_York"
   workflow_dispatch:
@@ -54,7 +56,8 @@ jobs:
         run: |
           set -euo pipefail
           refresh=true
-          if [ -n "$CRON_SCHEDULE" ] && [ "$CRON_SCHEDULE" != "23 10 * * *" ] && [ "$CRON_SCHEDULE" != "30 23 * * *" ]; then
+          if [ -n "$CRON_SCHEDULE" ] && [ "$CRON_SCHEDULE" != "23 10 * * *" ] && [ "$CRON_SCHEDULE" != "30 23 * * *" ] \
+             && [ "$CRON_SCHEDULE" != "15 18 * * *" ]; then
             refresh=$(python3 live_inputs.py --season "$NBA_SEASON")
           fi
           echo "refresh=$refresh" >> "$GITHUB_OUTPUT"

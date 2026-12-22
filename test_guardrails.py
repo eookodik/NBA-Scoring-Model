@@ -96,5 +96,45 @@ class UnderGuardrailTests(unittest.TestCase):
         self.assertTrue(all(len(legs) == 2 and all(leg[2] == "over" for leg in legs) for _, legs in tickets))
 
 
+class FatigueTests(unittest.TestCase):
+    def test_rest_penalties_and_bump(self):
+        from model import fatigue, rest_tag
+        self.assertEqual(fatigue(0, 3), (-3.0, 0.0))
+        self.assertEqual(fatigue(2, 0), (0.0, -2.0))
+        self.assertEqual(fatigue(0, 0), (-3.0, -2.0))
+        self.assertEqual(fatigue(2, 5), (.5, .5))
+        self.assertEqual(fatigue(1, 4), (0.0, 0.0))
+        self.assertEqual(fatigue(None, 3), (0.0, 0.0))
+        self.assertEqual([rest_tag(0, True), rest_tag(0, False), rest_tag(1, True), rest_tag(3, False)],
+                         ["Road B2B", "B2B", "1d", "2d+"])
+
+    def test_heavy_starters_add_fatigue_only_on_b2b(self):
+        from model import fatigue
+        self.assertEqual(fatigue(0, 2, away_heavy=2), (-4.5, 0.0))
+        self.assertEqual(fatigue(0, 2, away_heavy=1), (-3.0, 0.0))
+        self.assertEqual(fatigue(2, 0, home_heavy=3), (0.0, -3.5))
+
+    def test_heavy_starters_from_prior_day_box(self):
+        from live_inputs import heavy_starters
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            (cache / "boxes").mkdir()
+
+            def athlete(minutes, starter):
+                return {"starter": starter, "stats": [minutes]}
+
+            box = {"boxscore": {"players": [{"team": {"abbreviation": "AAA"}, "statistics": [{
+                "keys": ["minutes"],
+                "athletes": [athlete("37", True), athlete("36:00", True), athlete("30", True),
+                             athlete("40", False)]}]}]}}
+            (cache / "boxes" / "1.json").write_text(json.dumps(box))
+            games = [
+                {"game_id": "1", "tip_utc": "2026-12-20T23:00Z", "away": "AAA", "home": "BBB"},
+                {"game_id": "2", "tip_utc": "2026-12-21T23:00Z", "away": "CCC", "home": "AAA"},
+                {"game_id": "3", "tip_utc": "2026-12-23T23:00Z", "away": "AAA", "home": "CCC"},
+            ]
+            self.assertEqual(heavy_starters(games, cache), {("2", "home"): 2})
+
+
 if __name__ == "__main__":
     unittest.main()

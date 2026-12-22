@@ -109,6 +109,15 @@ def injury_summary(row):
     return source
 
 
+def rest_summary(row):
+    if not row.get("away_rest_tag"):
+        return "—"
+    heavy = {side: row.get(f"{side}_heavy_starters", 0) >= 2 and row[f"{side}_rest_tag"].endswith("B2B")
+             for side in ("away", "home")}
+    return " / ".join(f"{side} {row[f'{side}_rest_tag']}" + (" (heavy starter minutes)" if heavy[side] else "")
+                      for side in ("away", "home"))
+
+
 def matchup_name(row):
     return f'{TEAM_NAMES.get(row["away"], row["away"])} @ {TEAM_NAMES.get(row["home"], row["home"])}'
 
@@ -184,8 +193,8 @@ def write_slate(path, rows, day, *, generated=None):
         lines.append("No PLAY or STRONG LEAN at the available FanDuel totals.")
     lines.extend([
         "", "## Full slate", "",
-        "| Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments |",
-        "|---|---|---:|---:|---|---|---|---|---|---|",
+        "| Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments | Rest |",
+        "|---|---|---:|---:|---|---|---|---|---|---|---|",
     ])
 
     def alt(row, side):
@@ -205,9 +214,9 @@ def write_slate(path, rows, day, *, generated=None):
         tip = instant(row["tip_et"]).strftime("%I:%M %p").lstrip("0")
         details = injury_summary(row).replace("|", "/").replace("\n", " ")
         lines.append(f'| {tip} | {matchup_name(row)} | {total} | {row["four_factors"]:.1f} | {alt(row, "over")} | '
-                     f'{rated(row, "over")} | {alt(row, "under")} | {rated(row, "under")} | {actual_alt_prices(row)} | {details} |')
+                     f'{rated(row, "over")} | {alt(row, "under")} | {rated(row, "under")} | {actual_alt_prices(row)} | {details} | {rest_summary(row)} |')
     if not slate:
-        lines.append("| — | No games in this slate | — | — | — | — | — | — | — | — |")
+        lines.append("| — | No games in this slate | — | — | — | — | — | — | — | — | — |")
     lines.extend(["", f"Market totals are FanDuel via The Odds API or the [public fallback]({source_url(day)}). "
                   "Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. "
                   "Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. "

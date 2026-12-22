@@ -83,6 +83,47 @@ def player_rates(games, cache, today, cutoff):
     return rates, {team: games[-7:] for team, games in recent.items()}
 
 
+def heavy_starters(games, cache, minutes=36):
+    """Starters with at least `minutes` in a team's game the previous ET day, keyed by (next game id, side)."""
+    last = {}
+    counts = {}
+    for game in sorted(games, key=lambda row: (instant(row["tip_utc"]), row["game_id"])):
+        day = instant(game["tip_utc"]).astimezone(ET).date()
+        for side in ("away", "home"):
+            previous = last.get(game[side])
+            if previous and (day - previous[0]).days == 1:
+                counts[game["game_id"], side] = starters_over(cache / "boxes" / f"{previous[1]}.json", game[side], minutes)
+        for team in (game["away"], game["home"]):
+            last[team] = (day, game["game_id"])
+    return {key: count for key, count in counts.items() if count}
+
+
+def starters_over(path, team, minutes):
+    if not path.exists():
+        return 0
+    payload = json.loads(path.read_bytes())
+    count = 0
+    for entry in payload.get("boxscore", {}).get("players", []):
+        if entry["team"]["abbreviation"] != team:
+            continue
+        for group in entry["statistics"]:
+            labels = group.get("keys", [])
+            if "minutes" not in labels:
+                continue
+            index = labels.index("minutes")
+            for athlete in group.get("athletes", []):
+                stats = athlete.get("stats", [])
+                if not athlete.get("starter") or athlete.get("didNotPlay") or len(stats) <= index:
+                    continue
+                try:
+                    raw = stats[index]
+                    played = int(raw.split(":")[0]) + int(raw.split(":")[1]) / 60 if ":" in raw else float(raw)
+                except (TypeError, ValueError, IndexError):
+                    continue
+                count += played >= minutes
+    return count
+
+
 def penalty(ppg, status):
     full = 1.0 if ppg >= 20 else .5 if ppg >= 14 else 0
     return full if status == "Out" else full / 2

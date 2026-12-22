@@ -42,7 +42,41 @@ def grade(actual, threshold):
     return "W" if actual > threshold else "L" if actual < threshold else "P"
 
 
-def forecast(game, history, baseline, injury, include_baseline_sides=False):
+HOME_B2B_PENALTY, ROAD_B2B_PENALTY = -2.0, -3.0
+RESTED_BUMP = 1.0
+HEAVY_STARTER_PENALTY = -1.5
+HEAVY_STARTER_MINUTES, HEAVY_STARTER_COUNT = 36, 2
+
+
+def rest_days(rows, day):
+    """Full days off since the last game; 0 is a back-to-back."""
+    return (day - rows[-1]["date"]).days - 1 if rows else None
+
+
+def rest_tag(days, road):
+    if days is None:
+        return "—"
+    return ("Road B2B" if road else "B2B") if days == 0 else "1d" if days == 1 else "2d+"
+
+
+def fatigue(away_days, home_days, away_heavy=0, home_heavy=0):
+    """Per-side point adjustments for rest, travel and prior-night starter workload."""
+    away = home = 0.0
+    if away_days == 0:
+        away += ROAD_B2B_PENALTY
+        if away_heavy >= HEAVY_STARTER_COUNT:
+            away += HEAVY_STARTER_PENALTY
+    if home_days == 0:
+        home += HOME_B2B_PENALTY
+        if home_heavy >= HEAVY_STARTER_COUNT:
+            home += HEAVY_STARTER_PENALTY
+    if away_days is not None and home_days is not None and min(away_days, home_days) >= 2:
+        away += RESTED_BUMP / 2
+        home += RESTED_BUMP / 2
+    return away, home
+
+
+def forecast(game, history, baseline, injury, include_baseline_sides=False, workload=None):
     league_ppg, league_eff, league_pace, league_ot = baseline
     home_history, away_history = history[game["home"]], history[game["away"]]
     tip = instant(game["tip_utc"]).astimezone(ET)
@@ -50,6 +84,12 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False):
         bool(rows and (tip.date() - rows[-1]["date"]).days == 1)
         for rows in (home_history, away_history)
     ]
+    home_rest, away_rest = (rest_days(rows, tip.date()) for rows in (home_history, away_history))
+    # Heavy minutes only matter on a turnaround, so ignore them at any other rest level.
+    workload = workload or {}
+    away_heavy = workload.get((game["game_id"], "away"), 0) if away_rest == 0 else 0
+    home_heavy = workload.get((game["game_id"], "home"), 0) if home_rest == 0 else 0
+    away_fatigue, home_fatigue = fatigue(away_rest, home_rest, away_heavy, home_heavy)
     score_prior = mean([league_ppg, 112.0])
     home_off, away_off = [blend([r["scored"] for r in rows[-18:]], score_prior) for rows in (home_history, away_history)]
     home_def, away_def = [blend([r["allowed"] for r in rows[-18:]], score_prior) for rows in (home_history, away_history)]
@@ -57,8 +97,8 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False):
     # Scenario inputs are net scoring effects, in points, from documented pregame review.
     home_adjust = number(injury, "home_points_adj") or 0
     away_adjust = number(injury, "away_points_adj") or 0
-    cross_home = (home_off + away_def)/2 + home_shift + home_adjust - .6 * home_b2b
-    cross_away = (away_off + home_def)/2 - home_shift + away_adjust - .6 * away_b2b
+    cross_home = (home_off + away_def)/2 + home_shift + home_adjust + home_fatigue - .6 * home_b2b
+    cross_away = (away_off + home_def)/2 - home_shift + away_adjust + away_fatigue - .6 * away_b2b
 
     def box_profile(rows):
         box = [r for r in rows if r["pace"] is not None][-20:]
@@ -77,8 +117,8 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False):
     if min(home_n, away_n) >= 5:
         home_eff = league_eff + .75 * (home_o - league_eff + away_d - league_eff)
         away_eff = league_eff + .75 * (away_o - league_eff + home_d - league_eff)
-        home = pace*home_eff/100 + home_shift + home_adjust - .6*home_b2b + league_ot/2
-        away = pace*away_eff/100 - home_shift + away_adjust - .6*away_b2b + league_ot/2
+        home = pace*home_eff/100 + home_shift + home_adjust + home_fatigue - .6*home_b2b + league_ot/2
+        away = pace*away_eff/100 - home_shift + away_adjust + away_fatigue - .6*away_b2b + league_ot/2
         variant = "Pace × efficiency"
     else:
         home, away = cross_home, cross_away
@@ -87,7 +127,12 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False):
     return dict(**baseline_sides, version=VERSION, input_cutoff_et=f"{tip.date()} 00:00 ET", variant=variant,
                 prior_away_games=len(away_history), prior_home_games=len(home_history),
                 prior_away_boxes=away_n, prior_home_boxes=home_n, away_back_to_back=int(away_b2b),
-                home_back_to_back=int(home_b2b), away_adjustment=away_adjust, home_adjustment=home_adjust,
+                home_back_to_back=int(home_b2b),
+                away_rest_days=away_rest, home_rest_days=home_rest,
+                away_rest_tag=rest_tag(away_rest, True), home_rest_tag=rest_tag(home_rest, False),
+                away_heavy_starters=away_heavy, home_heavy_starters=home_heavy,
+                away_fatigue_adjustment=away_fatigue, home_fatigue_adjustment=home_fatigue,
+                away_adjustment=away_adjust, home_adjustment=home_adjust,
                 injury_review=injury.get("injury_review") or "Unavailable",
                 injury_review_utc=injury.get("injury_review_utc"), injury_source=injury.get("injury_source"),
                 pace=round(pace, 2), away_forecast=round(away, 2), home_forecast=round(home, 2),
@@ -134,7 +179,7 @@ def odds_fields(game, projection, line, actual):
                 edge_both_vs_verified_alt=None if edge is None else round(edge, 2), status=status, reason=reason)
 
 
-def run(games, slate, *, include_baseline_sides=False):
+def run(games, slate, *, include_baseline_sides=False, workload=None):
     history = defaultdict(list)
     totals, ratings, paces, overtime = [], [], [], []
     by_day = defaultdict(list)
@@ -158,7 +203,7 @@ def run(games, slate, *, include_baseline_sides=False):
                     raise ValueError(f"{game['game_id']} needs a source and pre-tip {timestamp}")
             away, home = (number(game, key) for key in ("away_points", "home_points"))
             actual = None if away is None or home is None else away+home
-            pred = forecast(game, history, baseline, override, include_baseline_sides)
+            pred = forecast(game, history, baseline, override, include_baseline_sides, workload)
             row = dict(game_id=game["game_id"], tip_et=tip.astimezone(ET).isoformat(timespec="minutes"),
                        away=game["away"], home=game["home"], **pred,
                        **odds_fields(game, pred, override, actual), away_final=away, home_final=home,
