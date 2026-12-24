@@ -1,6 +1,6 @@
 # NBA performance
 
-As of 2026-12-23 ET. Last Night and Last 7 Days use slate dates and exclude today.
+As of 2026-12-24 ET. Last Night and Last 7 Days use slate dates and exclude today.
 Win % = wins / (wins + losses); pushes and pending games are excluded. Final totals include overtime.
 Unders are paper-only; alternate availability and prices are not guaranteed.
 
@@ -12,44 +12,44 @@ Season-to-date covers available published live reports, not a reconstructed back
 
 | Tier / side | W–L–P | Win % | Pending |
 |---|---:|---:|---:|
-| All | 1–0–0 | 100.0% | 0 |
-| PLAY | 0–0–0 | — | 0 |
-| STRONG LEAN | 1–0–0 | 100.0% | 0 |
-| LEAN | 0–0–0 | — | 0 |
-| Over | 1–0–0 | 100.0% | 0 |
-| Under | 0–0–0 | — | 0 |
+| All | 5–3–0 | 62.5% | 0 |
+| PLAY | 1–1–0 | 50.0% | 0 |
+| STRONG LEAN | 1–2–0 | 33.3% | 0 |
+| LEAN | 3–0–0 | 100.0% | 0 |
+| Over | 2–0–0 | 100.0% | 0 |
+| Under | 3–3–0 | 50.0% | 0 |
 
 ## Last 7 Days (This Week)
 
 | Tier / side | W–L–P | Win % | Pending |
 |---|---:|---:|---:|
-| All | 19–8–0 | 70.4% | 0 |
-| PLAY | 4–0–0 | 100.0% | 0 |
-| STRONG LEAN | 11–4–0 | 73.3% | 0 |
-| LEAN | 4–4–0 | 50.0% | 0 |
-| Over | 9–1–0 | 90.0% | 0 |
-| Under | 10–7–0 | 58.8% | 0 |
+| All | 19–9–0 | 67.9% | 0 |
+| PLAY | 5–1–0 | 83.3% | 0 |
+| STRONG LEAN | 9–5–0 | 64.3% | 0 |
+| LEAN | 5–3–0 | 62.5% | 0 |
+| Over | 8–1–0 | 88.9% | 0 |
+| Under | 11–8–0 | 57.9% | 0 |
 
 ## Live Era (v2_live)
 
 | Tier / side | W–L–P | Win % | Pending |
 |---|---:|---:|---:|
-| All | 19–8–0 | 70.4% | 8 |
-| PLAY | 4–0–0 | 100.0% | 1 |
-| STRONG LEAN | 11–4–0 | 73.3% | 4 |
-| LEAN | 4–4–0 | 50.0% | 3 |
-| Over | 9–1–0 | 90.0% | 3 |
-| Under | 10–7–0 | 58.8% | 5 |
+| All | 24–11–0 | 68.6% | 0 |
+| PLAY | 5–1–0 | 83.3% | 0 |
+| STRONG LEAN | 12–6–0 | 66.7% | 0 |
+| LEAN | 7–4–0 | 63.6% | 0 |
+| Over | 11–1–0 | 91.7% | 0 |
+| Under | 13–10–0 | 56.5% | 0 |
 
 ## Season-to-Date
 
 | Tier / side | W–L–P | Win % | Pending |
 |---|---:|---:|---:|
-| All | 25–15–0 | 62.5% | 8 |
-| PLAY | 4–3–0 | 57.1% | 1 |
-| STRONG LEAN | 16–7–0 | 69.6% | 4 |
-| LEAN | 5–5–0 | 50.0% | 3 |
-| Over | 10–1–0 | 90.9% | 3 |
-| Under | 15–14–0 | 51.7% | 5 |
+| All | 30–18–0 | 62.5% | 0 |
+| PLAY | 5–4–0 | 55.6% | 0 |
+| STRONG LEAN | 17–9–0 | 65.4% | 0 |
+| LEAN | 8–5–0 | 61.5% | 0 |
+| Over | 12–1–0 | 92.3% | 0 |
+| Under | 18–17–0 | 51.4% | 0 |
 
 Ledger: [`data/nba_settled_log.csv`](../data/nba_settled_log.csv). A later pre-tip snapshot replaces an earlier decision, including a change to PASS.
