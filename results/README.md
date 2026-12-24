@@ -1,32 +1,18 @@
-# NBA daily picks · 2026-12-23
+# NBA daily picks · 2026-12-24
 
-Early preview · Updated 2026-12-23 03:47 PM ET
+No scheduled games · Updated 2026-12-24 02:23 AM ET
 
 ## PLAY and STRONG LEAN
 
-- **PLAY** · Hornets @ Magic Over 205.5 · 66.2%
+No PLAY or STRONG LEAN at the available FanDuel totals.
 
 ## Full slate
 
 | Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments | Rest |
 |---|---|---:|---:|---|---|---|---|---|---|---|
-| 7:00 PM | Pistons @ Hawks | 219.5 | 219.2 | 216.5 · 54.1% / 51.7% | PASS | 222.5 · 56.3% / 61.2% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away Road B2B / home 2d+ |
-| 7:00 PM | Hornets @ Magic | 208.5 | 215.4 | 205.5 · 66.2% / 55.6% | PLAY | 211.5 · 43.8% / 57.4% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away 1d / home 1d |
-| 7:00 PM | Cavaliers @ Wizards | 224.5 | 221.2 | 221.5 · 48.8% / 58.2% | PASS · blocked | 227.5 · 61.5% / 54.8% | STRONG LEAN (paper) | — | ESPN reviewed, no point deduction | away 1d / home B2B |
-| 7:30 PM | Trail Blazers @ Celtics | 216.5 | 221.2 | 213.5 · 62.5% / 59.2% | PASS · blocked | 219.5 · 47.7% / 53.8% | PASS (paper) | — | away Ja Morant: Out, 18.2 PPG, 29.8 MPG, 14 GP, 0 missed in last 7 (0 unknown), −0.5 pts | away 1d / home 2d+ |
-| 7:30 PM | Spurs @ Nets | 215.5 | 218.2 | 212.5 · 59.2% / 61.4% | PASS · blocked | 218.5 · 51.1% / 51.6% | PASS (paper) | — | ESPN reviewed, no point deduction | away 1d / home 1d |
-| 7:30 PM | Bulls @ Heat | 237.5 | 231.5 | 234.5 · 44.1% / 50.2% | PASS | 240.5 · 66.0% / 62.7% | PLAY (paper) | — | ESPN reviewed, no point deduction | away 1d / home 1d |
-| 7:30 PM | Jazz @ Knicks | 223.5 | 224.0 | 220.5 · 55.4% / 52.1% | LEAN | 226.5 · 55.1% / 60.8% | PASS (paper) · blocked | — | away Darryn Peterson: Out, 15.6 PPG, 30.6 MPG, 27 GP, 3 missed in last 7 (0 unknown), −0.5 pts | away 2d+ / home 1d |
-| 7:30 PM | Rockets @ 76ers | 225.5 | 222.3 | 222.5 · 49.0% / 55.0% | PASS · blocked | 228.5 · 61.3% / 58.0% | STRONG LEAN (paper) | — | home LeBron James: Out, 17.8 PPG, 32.9 MPG, 23 GP, 1 missed in last 7 (0 unknown), −0.5 pts / home Joel Embiid: Out, 20.1 PPG, 31.8 MPG, 21 GP, 2 missed in last 7 (0 unknown), −1 pts / away Jabari Smith Jr.: Out, 15.1 PPG, 31.6 MPG, 29 GP, 0 missed in last 7 (0 unknown), −0.5 pts | away 2d+ / home 1d |
-| 8:00 PM | Raptors @ Grizzlies | 217.5 | 214.1 | 214.5 · 48.6% / 53.3% | PASS | 220.5 · 61.7% / 59.7% | PASS (paper) · blocked | — | away Scottie Barnes: Out, 28.1 PPG, 35.0 MPG, 20 GP, 3 missed in last 7 (0 unknown), −1 pts | away Road B2B / home 1d |
-| 8:00 PM | Timberwolves @ Bucks | 227.5 | 229.2 | 224.5 · 57.4% / 60.8% | PASS · blocked | 230.5 · 53.0% / 52.1% | LEAN (paper) | — | home Tyler Herro: Out, 20.9 PPG, 31.6 MPG, 26 GP, 3 missed in last 7 (0 unknown), −1 pts | away 1d / home 1d |
-| 8:00 PM | Thunder @ Pelicans | 226.5 | 220.6 | 223.5 · 44.2% / 50.3% | PASS | 229.5 · 65.8% / 62.6% | PASS (paper) · blocked | — | home Zion Williamson: Out, 22.5 PPG, 33.7 MPG, 28 GP, 0 missed in last 7 (0 unknown), −1 pts / away Ajay Mitchell: Out, 17.2 PPG, 28.9 MPG, 25 GP, 2 missed in last 7 (0 unknown), −0.5 pts | away Road B2B / home 1d |
-| 9:00 PM | Pacers @ Suns | 224.5 | 227.8 | 221.5 · 60.2% / 56.9% | PASS · blocked | 227.5 · 50.1% / 56.1% | LEAN (paper) | — | home Dillon Brooks: Out, 17.3 PPG, 29.1 MPG, 27 GP, 2 missed in last 7 (0 unknown), −0.5 pts | away 1d / home 1d |
-| 10:00 PM | Nuggets @ Lakers | 234.5 | 229.5 | 231.5 · 45.8% / 55.6% | PASS · blocked | 237.5 · 64.4% / 57.4% | STRONG LEAN (paper) | — | ESPN reviewed, no point deduction | away 1d / home 1d |
-| 10:00 PM | Mavericks @ Kings | 227.5 | 224.6 | 224.5 · 49.6% / 47.0% | PASS | 230.5 · 60.8% / 65.7% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away Road B2B / home 1d |
-| 10:30 PM | Warriors @ Clippers | 228.5 | 222.6 | 225.5 · 44.4% / 47.0% | PASS | 231.5 · 65.7% / 65.6% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away Road B2B / home 1d |
+| — | No games in this slate | — | — | — | — | — | — | — | — | — |
 
-Market totals are FanDuel via The Odds API or the [public fallback](https://oddsandmarkets.com/odds/nba?date=2026-12-23&market=total). Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. Under guardrails also block raw model totals more than 6 points below the current DraftKings line. A dash marks an unavailable value or exact alternate price.
+Market totals are FanDuel via The Odds API or the [public fallback](https://oddsandmarkets.com/odds/nba?date=2026-12-24&market=total). Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. Under guardrails also block raw model totals more than 6 points below the current DraftKings line. A dash marks an unavailable value or exact alternate price.
 
 ## Suggested daily parlays
 
