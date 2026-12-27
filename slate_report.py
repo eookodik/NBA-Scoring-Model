@@ -118,6 +118,27 @@ def rest_summary(row):
                       for side in ("away", "home"))
 
 
+def replacement_summary(row):
+    parts = []
+    for side in ("away", "home"):
+        offset = row.get(f"{side}_replacement_offset")
+        gross = row.get(f"{side}_injury_gross")
+        if offset is None or gross is None:
+            parts.append(f"{side} unavailable")
+            continue
+        detail = row.get(f"{side}_replacement_detail")
+        status = row.get(f"{side}_replacement_status", "Unavailable")
+        parts.append(f"{side} {gross:+.3f} + {offset:+.3f} = {gross + offset:+.3f} pts "
+                     f"({status}{'; ' + detail if detail else ''})")
+    return " / ".join(parts)
+
+
+def b2b_summary(row):
+    return " / ".join(f"{side} offense {row[f'{side}_b2b_offense']:+.3f}, "
+                      f"opponent offense {row[f'{side}_b2b_defense']:+.3f} pts"
+                      for side in ("away", "home"))
+
+
 def matchup_name(row):
     return f'{TEAM_NAMES.get(row["away"], row["away"])} @ {TEAM_NAMES.get(row["home"], row["home"])}'
 
@@ -193,8 +214,8 @@ def write_slate(path, rows, day, *, generated=None):
         lines.append("No PLAY or STRONG LEAN at the available FanDuel totals.")
     lines.extend([
         "", "## Full slate", "",
-        "| Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments | Rest |",
-        "|---|---|---:|---:|---|---|---|---|---|---|---|",
+        "| Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments | Rest | Replacement Scoring | B2B Split | Late-Game Pace |",
+        "|---|---|---:|---:|---|---|---|---|---|---|---|---|---|---|",
     ])
 
     def alt(row, side):
@@ -214,14 +235,17 @@ def write_slate(path, rows, day, *, generated=None):
         tip = instant(row["tip_et"]).strftime("%I:%M %p").lstrip("0")
         details = injury_summary(row).replace("|", "/").replace("\n", " ")
         lines.append(f'| {tip} | {matchup_name(row)} | {total} | {row["four_factors"]:.1f} | {alt(row, "over")} | '
-                     f'{rated(row, "over")} | {alt(row, "under")} | {rated(row, "under")} | {actual_alt_prices(row)} | {details} | {rest_summary(row)} |')
+                     f'{rated(row, "over")} | {alt(row, "under")} | {rated(row, "under")} | {actual_alt_prices(row)} | {details} | {rest_summary(row)} | '
+                     f'{replacement_summary(row)} | {b2b_summary(row)} | {row["late_game_script"]} {row["late_game_adjustment"]:+.3f} pts |')
     if not slate:
-        lines.append("| — | No games in this slate | — | — | — | — | — | — | — | — | — |")
+        lines.append("| — | No games in this slate | — | — | — | — | — | — | — | — | — | — | — | — |")
     lines.extend(["", f"Market totals are FanDuel via The Odds API or the [public fallback]({source_url(day)}). "
                   "Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. "
                   "Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. "
                   "Under guardrails also block raw model totals more than 6 points below the current DraftKings line. "
-                  "A dash marks an unavailable value or exact alternate price.", "",
+                  "Replacement shows gross injury deduction + offset = net; unavailable inputs do not produce an offset. "
+                  "B2B defense is the points added to the opponent, and late-game pace is a total-points change. "
+                  "Adjustments are shown to 0.001 point; a dash marks an unavailable value or exact alternate price.", "",
                   "## Suggested daily parlays", ""])
     tickets = suggested_parlays(picks)
     if not tickets:

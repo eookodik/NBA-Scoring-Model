@@ -88,14 +88,25 @@ def factor_ppp(profile, ft_pct):
     return (1 - tov) * (2 * efg + ft_pct * ftr) / (1 + .44 * ftr - orb * (1 - fg_pct))
 
 
-def projected_score(attack, defense, league, ft_pct, league_ppp, pace, b2b, venue, adjustment, ot):
+def projected_score(attack, defense, league, ft_pct, league_ppp, pace, b2b, venue, adjustment, ot,
+                    opponent_b2b=0):
     # Each offense and opposing defense contributes its deviation from the league.
     matchup = tuple(
         center + .75 * (own - center + allowed - center)
         for own, allowed, center in zip(attack, defense, league)
     )
-    ppp = league_ppp + factor_ppp(matchup, ft_pct) - factor_ppp(league, ft_pct) - .006 * b2b
-    return ppp * pace + venue + adjustment + ot / 2, ppp, matchup
+    tired_defense = (matchup[0] + .005 * opponent_b2b, matchup[1], matchup[2],
+                     matchup[3] + .01 * opponent_b2b)
+    defensive_points = (factor_ppp(tired_defense, ft_pct) - factor_ppp(matchup, ft_pct)) * pace
+    ppp = league_ppp + factor_ppp(tired_defense, ft_pct) - factor_ppp(league, ft_pct) - .006 * b2b
+    return ppp * pace + venue + adjustment + ot / 2, ppp, tired_defense, defensive_points
+
+
+def late_game_adjustment(away, home, ot):
+    """Provisional Q4 scoring-rate scenario, relative to a flat regulation pace."""
+    margin = abs(home - away)
+    multiplier = .025 if margin <= 5 else -.04 if margin >= 10 else 0.
+    return max(0., away + home - ot) / 4 * multiplier
 
 
 def probability(forecast, line, errors, *, spread_scale=1):
@@ -299,8 +310,12 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                     attack, defense, league, ft_pct, league_ppp, base["pace"],
                     base[f"{side}_back_to_back"], 0 if game["neutral"] == "1" else venue,
                     base[f"{side}_adjustment"] + base[f"{side}_fatigue_adjustment"], ot,
+                    base[f"{'home' if side == 'away' else 'away'}_back_to_back"],
                 )
             af, hf = (side_results[s][0] for s in ("away", "home"))
+            late_adjustment = late_game_adjustment(af, hf, ot)
+            af += late_adjustment / 2
+            hf += late_adjustment / 2
             four = af + hf
             simple = base["efficiency_cross_check"]
             ensemble = FOUR_FACTORS_WEIGHT * four + (1 - FOUR_FACTORS_WEIGHT) * simple
@@ -354,6 +369,20 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                        ridge_prior_games=len(ridge_training), ridge_fitted=ridge_fit is not None and opening is not None,
                        prior_open_calibration_games=len(errors["open_anchored"]),
                        prior_calibration_games=len(errors["ensemble"]))
+            override = overrides.get(game_id, {})
+            for side, other in (("away", "home"), ("home", "away")):
+                row[f"{side}_replacement_offset"] = number(override, f"{side}_replacement_offset")
+                row[f"{side}_injury_gross"] = number(override, f"{side}_injury_gross")
+                row[f"{side}_replacement_status"] = override.get(f"{side}_replacement_status", "Unavailable")
+                row[f"{side}_replacement_detail"] = override.get(f"{side}_replacement_detail", "")
+                # The rested bump is not a B2B effect.
+                row[f"{side}_b2b_offense"] = (
+                    base[f"{side}_fatigue_adjustment"] - .006 * base["pace"]
+                    if base[f"{side}_back_to_back"] else 0.)
+                row[f"{side}_b2b_defense"] = side_results[other][3]
+            row["late_game_adjustment"] = late_adjustment
+            row["late_game_script"] = ("close" if abs(hf - af) <= 5 else
+                                       "blowout" if abs(hf - af) >= 10 else "neutral")
             for side in ("away", "home"):
                 for key, value in zip(FACTORS, side_results[side][2]):
                     row[f"{side}_matchup_{key}"] = round(value, 5)
@@ -479,6 +508,10 @@ def write_daily_log(path, rows, log_date):
               "dk_actual_alt_result", "placed_stake", "settled_profit", "roi_qualifies", "injury_adjusted",
               "injury_review", "injury_source", "injury_review_utc", "injury_auto_status",
               "away_injury_adjustment", "home_injury_adjustment",
+              "away_injury_gross", "home_injury_gross", "away_replacement_offset", "home_replacement_offset",
+              "away_replacement_status", "home_replacement_status", "away_replacement_detail", "home_replacement_detail",
+              "away_b2b_offense", "home_b2b_offense", "away_b2b_defense", "home_b2b_defense",
+              "late_game_adjustment", "late_game_script",
               "away_rest_tag", "home_rest_tag", "away_heavy_starters", "home_heavy_starters",
               "away_fatigue_adjustment", "home_fatigue_adjustment",
               "dk_paper_alt_line", "dk_paper_alt_price", "dk_paper_alt_price_source",
@@ -683,7 +716,8 @@ def main():
             auto_api_quotes = apply_alternates(client, matched_odds, candidates)
             quotes = quotes | auto_api_quotes | manual_quotes
             rows = evaluate(games, boxes, slate, args.benchmark_end, quotes=quotes,
-                            rolling_calibration=args.rolling_calibration)
+                            rolling_calibration=args.rolling_calibration,
+                            workload=heavy_starters(games, args.pregame_cache))
     args.out.mkdir(parents=True, exist_ok=True)
     if args.odds_api and args.log_date is not None:
         state_to_save = ({"date": args.log_date.isoformat(), "games": odds_state}

@@ -5,6 +5,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
+from math import isclose
 from pathlib import Path
 import sys
 import tempfile
@@ -18,8 +19,9 @@ def gate(tips, now):
     return first is not None and 20 <= (first - now).total_seconds() / 60 <= 45
 
 
-def player_rates(games, cache, today, cutoff):
+def player_rates(games, cache, today, cutoff, *, replacements=False):
     totals = defaultdict(lambda: [0, 0., 0])
+    replacement_totals = defaultdict(lambda: [0., 0., 0., 0., 0., 0.])
     recent = defaultdict(list)
     for game in sorted(games, key=lambda row: (instant(row["tip_utc"]), row["game_id"])):
         if not game["home_points"] or instant(game["tip_utc"]).astimezone(ET).date() >= today:
@@ -38,6 +40,8 @@ def player_rates(games, cache, today, cutoff):
                 recent[team].append(None)
             continue
         if instant(final) >= cutoff:
+            for team in game_players:
+                recent[team].append(None)
             continue
         for team in payload["boxscore"].get("players", []):
             abbreviation = team["team"]["abbreviation"]
@@ -76,11 +80,29 @@ def player_rates(games, cache, today, cutoff):
                     entry[0] += points
                     entry[1] += minutes
                     entry[2] += 1
+                    if replacements:
+                        try:
+                            fga = int(stats[labels.index("fieldGoalsMade-fieldGoalsAttempted")].split("-")[1])
+                            fta = int(stats[labels.index("freeThrowsMade-freeThrowsAttempted")].split("-")[1])
+                            made, attempted = map(int, stats[labels.index("threePointFieldGoalsMade-threePointFieldGoalsAttempted")].split("-"))
+                            turnovers = int(stats[labels.index("turnovers")])
+                            possessions = number(game, "possessions")
+                            if minutes <= 0 or not possessions or possessions <= 0:
+                                continue
+                        except (ValueError, IndexError, TypeError, AttributeError):
+                            continue
+                        entry = replacement_totals[abbreviation, player_id]
+                        for i, value in enumerate((points, minutes, fga + .44 * fta + turnovers,
+                                                   possessions * minutes / 48, made, attempted)):
+                            entry[i] += value
         for team, players in game_players.items():
             recent[team].append(players)
     rates = {key: (points / games_played, minutes / games_played, games_played)
              for key, (points, minutes, games_played) in totals.items()}
-    return rates, {team: games[-7:] for team, games in recent.items()}
+    recent = {team: games[-7:] for team, games in recent.items()}
+    if replacements:
+        return rates, recent, replacement_totals
+    return rates, recent
 
 
 def heavy_starters(games, cache, minutes=36):
@@ -129,7 +151,7 @@ def penalty(ppg, status):
     return full if status == "Out" else full / 2
 
 
-def injury_override(payload, comp, rates, recent, capture, game_id, order):
+def injury_override(payload, comp, rates, recent, capture, game_id, order, replacement_totals=None):
     source = f"{API}/summary?event={game_id}"
     if not isinstance(payload.get("injuries"), list):
         return dict(injury_auto_status="UNAVAILABLE")
@@ -171,11 +193,40 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order):
         if points < -2.5:
             notes.append(f"{side}: team deduction capped at −2.5 pts")
             adjustments[side] = -2.5
+    replacement_fields = {}
+    for side in ("away", "home"):
+        gross = adjustments[side]
+        offset = 0.
+        status = "No deduction" if not gross else "Unavailable"
+        detail = ""
+        team_history = recent.get(teams[side], [])
+        if gross and replacement_totals is not None and team_history and team_history[-1] is not None:
+            unavailable = {player_id for (s, player_id), (_, item) in latest.items()
+                           if s == side and str(item.get("status", "")).strip().title() in {"Out", "Doubtful"}}
+            played, unknown = team_history[-1]
+            candidates = sorted((player_id for player_id in played - unknown - unavailable if player_id in rates),
+                                key=lambda player_id: (-rates[player_id][0], player_id))[:6]
+            entries = [replacement_totals.get((teams[side], player_id)) for player_id in candidates]
+            if len(entries) == 6 and all(entry and entry[1] > 0 and entry[3] > 0 for entry in entries):
+                attempts = sum(entry[5] for entry in entries)
+                usages = [entry[2] / entry[3] for entry in entries]
+                if attempts > 0 and sum(usages) > 0:
+                    pts36 = sum((entry[0] * 36 / entry[1]) * usage
+                                for entry, usage in zip(entries, usages)) / sum(usages)
+                    three = sum(entry[4] for entry in entries) / attempts
+                    usage = sum(usages) / 6
+                    offset = (-gross * .5 if pts36 >= 16.5 or isclose(pts36, 16.5, rel_tol=0, abs_tol=1e-12)
+                              or sum(entry[4] for entry in entries) * 100 >= 37 * attempts else 0.)
+                    status = "Applied" if offset else "Below threshold"
+                    detail = f"PTS/36 {pts36:.2f}, usage {usage:.1%}, 3P {three:.1%} ({int(attempts)} attempts)"
+        adjustments[side] += offset
+        replacement_fields.update({f"{side}_injury_gross": gross, f"{side}_replacement_offset": offset,
+                                   f"{side}_replacement_status": status, f"{side}_replacement_detail": detail})
     detail = " | ".join(notes) or "No Out/Doubtful players listed by ESPN"
     return dict(slate_order=str(order), injury_review="Adjusted" if any(adjustments.values()) else "Clear",
                 injury_review_utc=capture.isoformat(), injury_source=f"ESPN {source} | {detail}",
                 away_points_adj=str(adjustments["away"]), home_points_adj=str(adjustments["home"]),
-                injury_auto_status="ESPN_REVIEWED")
+                injury_auto_status="ESPN_REVIEWED", **replacement_fields)
 
 
 def exact_dk_alt(payload, target, capture, game_id):
@@ -209,7 +260,7 @@ def load_live_inputs(games, cache, today):
     in_window = first is not None and 0 < (first - now).total_seconds() <= 45 * 60
     if not pending:
         return {}, {}, in_window
-    rates, recent = player_rates(games, cache, today, now)
+    rates, recent, replacement_totals = player_rates(games, cache, today, now, replacements=True)
 
     def refresh(item):
         order, game = item
@@ -230,7 +281,7 @@ def load_live_inputs(games, cache, today):
                 game.update({key: value for key, value in market.items() if value is not None})
             current = number(game, "dk_pregame_current")
             alt = exact_dk_alt(data, current - 3 if current is not None else None, capture, key)
-            injury = injury_override(data, comp, rates, recent, capture, key, order)
+            injury = injury_override(data, comp, rates, recent, capture, key, order, replacement_totals)
             game["injury_auto_status"] = injury.pop("injury_auto_status")
             return key, injury, alt
         except (OSError, KeyError, TypeError, ValueError, IndexError) as err:
