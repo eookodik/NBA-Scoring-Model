@@ -1,28 +1,33 @@
-# NBA daily picks · 2026-12-26
+# NBA daily picks · 2026-12-27
 
-Early preview · Updated 2026-12-26 02:13 AM ET
+Early preview · Updated 2026-12-27 02:07 AM ET
 
 ## PLAY and STRONG LEAN
 
-No PLAY or STRONG LEAN at the available FanDuel totals.
+- **STRONG LEAN** · Timberwolves @ Warriors Over 222.5 · 58.5%
+- **STRONG LEAN** · Grizzlies @ Lakers Over 217.5 · 59.4%
 
 ## Full slate
 
 | Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments | Rest | Replacement Scoring | B2B Split | Late-Game Pace |
 |---|---|---:|---:|---|---|---|---|---|---|---|---|---|---|
-| 1:00 PM | Trail Blazers @ Wizards | 223.5 | 220.4 | — | PASS | — | PASS (paper) | — | ESPN reviewed, no point deduction | away 2d+ / home 2d+ | unavailable | unavailable | unavailable |
-| 3:30 PM | Hornets @ Hawks | 215.5 | 220.7 | — | PASS | — | PASS (paper) | — | away Coby White: Out, 18.1 PPG, 25.5 MPG, 21 GP, 1 missed in last 7 (0 unknown), −0.5 pts | away 2d+ / home 2d+ | unavailable | unavailable | unavailable |
-| 5:00 PM | Pacers @ Jazz | 232.5 | 229.2 | — | PASS | — | PASS (paper) | — | ESPN reviewed, no point deduction | away 2d+ / home 2d+ | unavailable | unavailable | unavailable |
-| 6:00 PM | Pelicans @ Nets | 225.5 | 220.1 | — | PASS | — | PASS (paper) | — | ESPN reviewed, no point deduction | away 2d+ / home 2d+ | unavailable | unavailable | unavailable |
-| 7:00 PM | Raptors @ Magic | 215.5 | 222.4 | — | PASS | — | PASS (paper) | — | ESPN reviewed, no point deduction | away 2d+ / home 2d+ | unavailable | unavailable | unavailable |
-| 8:00 PM | Pistons @ Bulls | 226.5 | 229.1 | — | PASS | — | PASS (paper) | — | ESPN reviewed, no point deduction | away 2d+ / home 2d+ | unavailable | unavailable | unavailable |
-| 8:00 PM | Suns @ Mavericks | 221.5 | 226.9 | — | PASS | — | PASS (paper) | — | away Dillon Brooks: Out, 17.3 PPG, 29.1 MPG, 27 GP, 3 missed in last 7 (0 unknown), −0.5 pts | away 2d+ / home 2d+ | unavailable | unavailable | unavailable |
-| 10:30 PM | Grizzlies @ Clippers | 220.5 | 222.3 | — | PASS | — | PASS (paper) | — | home Darius Garland: Out, 18.9 PPG, 31.3 MPG, 28 GP, 1 missed in last 7 (0 unknown), −0.5 pts | away 2d+ / home 2d+ | unavailable | unavailable | unavailable |
+| 3:30 PM | Thunder @ Rockets | 217.5 | 225.9 | 214.5 · 66.7% / 65.1% | PASS · blocked | 220.5 · 43.2% / 47.5% | PASS (paper) | — | away Shai Gilgeous-Alexander: Out, 30.7 PPG, 34.6 MPG, 30 GP, 0 missed in last 7 (0 unknown), −1 pts | away 1d / home 2d+ | away -1.000 + +0.500 = -0.500 pts (Applied; PTS/36 15.26, usage 19.6%, 3P 38.3% (512 attempts)) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense +0.000, opponent offense +0.000 pts / home offense +0.000, opponent offense +0.000 pts | neutral +0.000 pts |
+| 6:00 PM | Wizards @ Cavaliers | 228.5 | 222.2 | 225.5 · 41.9% / 49.4% | PASS | 231.5 · 67.9% / 63.3% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away Road B2B / home 2d+ | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.601, opponent offense +0.877 pts / home offense +0.000, opponent offense +0.000 pts | blowout -2.235 pts |
+| 6:00 PM | Hornets @ Heat | 219.5 | 222.3 | 216.5 · 57.5% / 57.5% | PASS · blocked | 222.5 · 52.8% / 55.4% | LEAN (paper) | — | ESPN reviewed, no point deduction | away Road B2B / home 1d | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.597, opponent offense +0.886 pts / home offense +0.000, opponent offense +0.000 pts | neutral +0.000 pts |
+| 6:00 PM | Nets @ Knicks | 213.5 | 213.5 | 210.5 · 52.7% / 56.0% | PASS · blocked | 216.5 · 57.6% / 56.9% | STRONG LEAN (paper) | — | ESPN reviewed, no point deduction | away Road B2B / home 1d | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.593, opponent offense +0.881 pts / home offense +0.000, opponent offense +0.000 pts | neutral +0.000 pts |
+| 6:00 PM | Bucks @ Magic | 220.5 | 220.0 | 217.5 · 51.9% / 57.4% | PASS · blocked | 223.5 · 58.5% / 55.5% | STRONG LEAN (paper) | — | ESPN reviewed, no point deduction | away 2d+ / home B2B (heavy starter minutes) | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense +0.000, opponent offense +0.000 pts / home offense -4.099, opponent offense +0.933 pts | close +1.361 pts |
+| 6:00 PM | Jazz @ Kings | 233.5 | 227.8 | 230.5 · 42.8% / 51.3% | PASS | 236.5 · 67.1% / 61.5% | PLAY (paper) | — | ESPN reviewed, no point deduction | away Road B2B / home 2d+ | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.611, opponent offense +0.907 pts / home offense +0.000, opponent offense +0.000 pts | close +1.409 pts |
+| 7:00 PM | Trail Blazers @ Pistons | 216.5 | 218.0 | 213.5 · 55.2% / 58.4% | PASS · blocked | 219.5 · 55.2% / 54.5% | LEAN (paper) | — | ESPN reviewed, no point deduction | away Road B2B / home B2B | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.599, opponent offense +0.904 pts / home offense -2.599, opponent offense +0.841 pts | close +1.348 pts |
+| 7:00 PM | Hawks @ Spurs | 219.5 | 215.3 | 216.5 · 45.5% / 50.6% | PASS | 222.5 · 64.6% / 62.2% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away Road B2B / home 1d | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.601, opponent offense +0.898 pts / home offense +0.000, opponent offense +0.000 pts | neutral +0.000 pts |
+| 8:00 PM | Pacers @ Nuggets | 232.5 | 224.6 | 229.5 · 39.1% / 46.9% | PASS | 235.5 · 70.4% / 65.6% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away Road B2B / home 1d | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.608, opponent offense +0.910 pts / home offense +0.000, opponent offense +0.000 pts | neutral +0.000 pts |
+| 8:30 PM | Timberwolves @ Warriors | 225.5 | 228.9 | 222.5 · 58.5% / 53.0% | STRONG LEAN | 228.5 · 51.9% / 59.9% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away 1d / home 1d | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense +0.000, opponent offense +0.000 pts / home offense +0.000, opponent offense +0.000 pts | close +1.416 pts |
+| 9:00 PM | 76ers @ Clippers | 220.5 | 220.5 | 217.5 · 52.8% / 52.8% | PASS | 223.5 · 57.6% / 60.0% | PASS (paper) · blocked | — | away Joel Embiid: Out, 20.1 PPG, 31.8 MPG, 21 GP, 3 missed in last 7 (0 unknown), −1 pts | away 1d / home B2B | away -1.000 + +0.500 = -0.500 pts (Applied; PTS/36 19.66, usage 23.9%, 3P 35.2% (705 attempts)) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense +0.000, opponent offense +0.000 pts / home offense -2.598, opponent offense +0.909 pts | close +1.364 pts |
+| 9:00 PM | Grizzlies @ Lakers | 220.5 | 224.4 | 217.5 · 59.4% / 56.5% | STRONG LEAN | 223.5 · 50.9% / 56.4% | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away Road B2B / home 1d | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.601, opponent offense +0.852 pts / home offense +0.000, opponent offense +0.000 pts | close +1.388 pts |
 
-Market totals are FanDuel via The Odds API or the [public fallback](https://oddsandmarkets.com/odds/nba?date=2026-12-26&market=total). Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. Under guardrails also block raw model totals more than 6 points below the current DraftKings line. A dash marks an unavailable value or exact alternate price.
-
-This historical snapshot predates the new adjustments; its original projections are unchanged. The next pregame publication will show calculated adjustments.
+Market totals are FanDuel via The Odds API or the [public fallback](https://oddsandmarkets.com/odds/nba?date=2026-12-27&market=total). Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. Under guardrails also block raw model totals more than 6 points below the current DraftKings line. Replacement shows gross injury deduction + offset = net; unavailable inputs do not produce an offset. B2B defense is the points added to the opponent, and late-game pace is a total-points change. Adjustments are shown to 0.001 point; a dash marks an unavailable value or exact alternate price.
 
 ## Suggested daily parlays
 
-No parlay. At least two distinct games need a PLAY or STRONG LEAN.
+- **Parlay 1 · 34.8% estimated** · Timberwolves @ Warriors Over 222.5 (STRONG LEAN) + Grizzlies @ Lakers Over 217.5 (STRONG LEAN)
+
+Paper estimates multiply the individual Four Factors probabilities under an independence assumption. Check that the listed alternates are available before use.
