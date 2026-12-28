@@ -5,6 +5,7 @@ import csv
 from datetime import date, datetime, timedelta, timezone
 import gzip
 import json
+from math import isfinite
 from pathlib import Path
 import time
 from urllib.request import Request, urlopen
@@ -64,10 +65,17 @@ def pregame_dk(competition, tip, captured):
     if current is None:
         current = total_at(book, "close")
     price = over.get("odds") if current is not None and current == total_at(book, "close") else None
+    try:
+        spread = float(book["spread"])
+        favorite = book.get("homeTeamOdds", {}).get("favorite")
+        home_spread = ((-abs(spread) if favorite else abs(spread))
+                       if isfinite(spread) and isinstance(favorite, bool) else None)
+    except (KeyError, ValueError, TypeError):
+        home_spread = None
     return dict(dk_pregame_open=opening,
                 dk_pregame_open_over_price=total.get("over", {}).get("open", {}).get("odds") if opening is not None else None,
                 dk_pregame_open_under_price=total.get("under", {}).get("open", {}).get("odds") if opening is not None else None, dk_pregame_current=current, dk_pregame_main_over_price=price,
-                dk_pregame_capture_utc=captured if current is not None else None)
+                dk_pregame_capture_utc=captured if current is not None else None, home_spread=home_spread)
 
 
 def extract(event, cache, captured):
@@ -81,7 +89,7 @@ def extract(event, cache, captured):
                source=f"{API}/{summary_endpoint}", away_points=None, home_points=None,
                away_2h=None, home_2h=None, margin_q3=None, periods=None, ot_points=None, possessions=None,
                archived_book=None, archived_open=None, archived_close=None, box_status="Scheduled",
-               dk_pregame_open=None, dk_pregame_open_over_price=None, dk_pregame_open_under_price=None, dk_pregame_current=None, dk_pregame_main_over_price=None, dk_pregame_capture_utc=None)
+               dk_pregame_open=None, dk_pregame_open_over_price=None, dk_pregame_open_under_price=None, dk_pregame_current=None, dk_pregame_main_over_price=None, dk_pregame_capture_utc=None, home_spread=None)
     row.update(pregame_dk(comp, event["date"], captured))
     if not comp["status"]["type"]["completed"] or comp["status"]["type"]["name"] != "STATUS_FINAL":
         return row
@@ -130,7 +138,8 @@ def main():
         events = {}
         for future in futures:
             for event, captured in future.result():
-                if event["season"]["year"] == args.season and event["season"]["type"] == 2:
+                if (event["season"]["year"] == args.season
+                        and event["status"]["type"]["name"] not in {"STATUS_POSTPONED", "STATUS_CANCELED"}):
                     events[event["id"]] = (event, captured)
         rows = list(pool.map(lambda pair: extract(pair[0], args.cache, pair[1]), events.values()))
     write_csv(args.output, sorted(rows, key=lambda row: (row["tip_utc"], row["game_id"])))

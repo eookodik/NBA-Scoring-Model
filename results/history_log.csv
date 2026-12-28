@@ -1,0 +1,9 @@
+game_id,date,start_et,matchup,market,main_line,buy_down_line,away_proj,home_proj,total_proj,edge,odds,win_probability,decision,tier,block_code,reason,result,away_score,home_score
+401910207,2026-12-28,2026-12-28T19:30-05:00,Pelicans @ Raptors,Over,,,108.571,112.137,220.708,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
+401910207,2026-12-28,2026-12-28T19:30-05:00,Pelicans @ Raptors,Under,,,108.571,112.137,220.708,,,,PASS,PASS,,Paper-only under,,,
+401910208,2026-12-28,2026-12-28T20:00-05:00,Cavaliers @ Celtics,Over,,,104.244,115.95,220.194,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
+401910208,2026-12-28,2026-12-28T20:00-05:00,Cavaliers @ Celtics,Under,,,104.244,115.95,220.194,,,,PASS,PASS,,Paper-only under,,,
+401910209,2026-12-28,2026-12-28T21:00-05:00,Warriors @ Suns,Over,,,107.468,114.497,221.965,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
+401910209,2026-12-28,2026-12-28T21:00-05:00,Warriors @ Suns,Under,,,107.468,114.497,221.965,,,,PASS,PASS,,Paper-only under,,,
+401910210,2026-12-28,2026-12-28T22:30-05:00,Timberwolves @ Nuggets,Over,,,111.113,113.834,224.947,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
+401910210,2026-12-28,2026-12-28T22:30-05:00,Timberwolves @ Nuggets,Under,,,111.113,113.834,224.947,,,,PASS,PASS,,Paper-only under,,,

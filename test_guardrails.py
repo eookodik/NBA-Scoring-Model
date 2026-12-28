@@ -1,20 +1,40 @@
 import json
 import tempfile
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
-from live_inputs import injury_override, penalty, player_rates
+from collect import pregame_dk
+from live_inputs import injury_override, load_live_inputs, player_rates
+from odds_api import home_spread
 from ppp import market_log
 from slate_report import suggested_parlays, top_picks
 
 
 class InjuryTests(unittest.TestCase):
-    def test_tiers_and_doubtful(self):
-        self.assertEqual([penalty(x, "Out") for x in (13.99, 14, 19.99, 20)], [0, .5, .5, 1])
-        self.assertEqual(penalty(20, "Doubtful"), .5)
+    def test_live_structured_feed_is_reused_and_questionable_is_flagged(self):
+        now = datetime.now(timezone.utc)
+        tip = now + timedelta(hours=2)
+        day = tip.astimezone(__import__("model").ET).date()
+        games = [dict(game_id="1", tip_utc=tip.isoformat(), home_points="", home="AAA", away="BBB")]
+        comp = {"id": "1", "status": {"type": {"name": "STATUS_SCHEDULED"}},
+                "competitors": [{"homeAway": "home", "team": {"id": "1", "abbreviation": "AAA"}},
+                                {"homeAway": "away", "team": {"id": "2", "abbreviation": "BBB"}}]}
+        feed = {"injuries": [{"team": {"id": "1"}, "injuries": [
+            {"athlete": {"id": "q", "displayName": "Starter"}, "status": "Questionable"}]}]}
 
-    def test_recent_missed_and_team_cap(self):
+        def fake_fetch(endpoint, path):
+            return feed if endpoint == "injuries" else {"header": {"competitions": [comp]}}
+
+        with patch("live_inputs.fetch", side_effect=fake_fetch) as fetch, \
+             patch("live_inputs.player_rates", return_value=({"q": (20, 30, 10)}, {}, {})):
+            slate, _, _ = load_live_inputs(games, Path("."), day)
+        self.assertEqual(fetch.call_args_list[0].args[0], "injuries")
+        self.assertIn("Starter: Questionable", slate["1"]["injury_source"])
+        self.assertIn("/nba/injuries", slate["1"]["injury_source"])
+
+    def test_missing_rotation_rates_reported_incomplete(self):
         comp = {"competitors": [
             {"homeAway": "home", "team": {"id": "1", "abbreviation": "AAA"}},
             {"homeAway": "away", "team": {"id": "2", "abbreviation": "BBB"}},
@@ -26,11 +46,8 @@ class InjuryTests(unittest.TestCase):
         history = {"AAA": [(set(), set())] * 4 + [({"1", "2", "3", "4", "5"}, set())] * 3}
         result = injury_override(payload, comp, rates, history, datetime.now(timezone.utc), "1", 1)
         self.assertEqual(float(result["home_points_adj"]), 0)
-        history["AAA"][0] = None
-        result = injury_override(payload, comp, rates, history, datetime.now(timezone.utc), "1", 1)
-        self.assertEqual(float(result["home_points_adj"]), -2.5)
-        self.assertIn("1 unknown", result["injury_source"])
-        self.assertIn("team deduction capped", result["injury_source"])
+        self.assertEqual(result["injury_auto_status"], "INCOMPLETE")
+        self.assertIn("replacement rates or minutes unavailable", result["injury_source"])
 
     def test_missing_boxes_do_not_count_as_missed(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -94,6 +111,27 @@ class UnderGuardrailTests(unittest.TestCase):
         tickets = suggested_parlays(picks)
         self.assertEqual(len(tickets), 2)
         self.assertTrue(all(len(legs) == 2 and all(leg[2] == "over" for leg in legs) for _, legs in tickets))
+
+    def test_signed_spread_requires_fresh_matched_sides(self):
+        now = datetime(2026, 12, 10, 20, tzinfo=timezone.utc)
+        game = {"away": "GS", "home": "NY"}
+        market = {"key": "spreads", "last_update": now.isoformat(),
+                  "outcomes": [{"name": "Golden State Warriors", "point": -14.5},
+                               {"name": "New York Knicks", "point": 14.5}]}
+        self.assertEqual(home_spread({"markets": [market]}, game, now), 14.5)
+        market["last_update"] = (now - timedelta(minutes=26)).isoformat()
+        self.assertIsNone(home_spread({"markets": [market]}, game, now))
+        market["last_update"] = now.isoformat()
+        market["outcomes"][1]["point"] = 15
+        self.assertIsNone(home_spread({"markets": [market]}, game, now))
+
+    def test_espn_spread_uses_explicit_home_favorite(self):
+        comp = {"status": {"type": {"name": "STATUS_SCHEDULED"}}, "odds": [
+            {"provider": {"name": "DraftKings"}, "spread": -14.5, "homeTeamOdds": {"favorite": False}}]}
+        result = pregame_dk(comp, "2026-12-10T23:00:00Z", "2026-12-10T22:00:00+00:00")
+        self.assertEqual(result["home_spread"], 14.5)
+        comp["odds"][0]["homeTeamOdds"] = {}
+        self.assertIsNone(pregame_dk(comp, "2026-12-10T23:00:00Z", "2026-12-10T22:00:00+00:00")["home_spread"])
 
 
 class FatigueTests(unittest.TestCase):

@@ -1,22 +1,32 @@
 # NBA daily picks · 2026-12-28
 
-Early preview · Updated 2026-12-28 03:02 AM ET
+Early preview · Updated 2026-12-28 06:24 PM ET
 
-## PLAY and STRONG LEAN
+**Offline snapshot:** schedule and historical boxes from the 2026-12-28 08:02 UTC published artifact; live injuries and odds could not be verified. All games are PASS pending a live refresh.
 
-No PLAY or STRONG LEAN at the available FanDuel totals.
+## PLAY vs. PASS Performance Scorecard
 
-## Full slate
+| Decision | W–L | Win % |
+|---|---:|---:|
+| Active Plays | 0–0 | — |
+| Passed Games | 0–0 | — |
 
-| Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments | Rest | Replacement Scoring | B2B Split | Late-Game Pace |
-|---|---|---:|---:|---|---|---|---|---|---|---|---|---|---|
-| 7:30 PM | Pelicans @ Raptors | 223.5 | 220.7 | — | PASS | — | PASS (paper) | — | ESPN reviewed, no point deduction | away 1d / home 1d | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense +0.000, opponent offense +0.000 pts / home offense +0.000, opponent offense +0.000 pts | close +1.365 pts |
-| 8:00 PM | Cavaliers @ Celtics | 223.5 | 218.7 | — | PASS | — | PASS (paper) | — | ESPN reviewed, no point deduction | away Road B2B (heavy starter minutes) / home 2d+ | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -5.103, opponent offense +0.886 pts / home offense +0.000, opponent offense +0.000 pts | blowout -2.200 pts |
-| 9:00 PM | Warriors @ Suns | 218.5 | 221.5 | — | PASS | — | PASS (paper) | — | away Stephen Curry: Out, 28.4 PPG, 28.6 MPG, 19 GP, 2 missed in last 7 (0 unknown), −1 pts | away Road B2B / home 1d | away -1.000 + +0.500 = -0.500 pts (Applied; PTS/36 18.88, usage 24.3%, 3P 34.0% (658 attempts)) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.599, opponent offense +0.878 pts / home offense +0.000, opponent offense +0.000 pts | neutral +0.000 pts |
-| 10:30 PM | Timberwolves @ Nuggets | 230.5 | 222.9 | — | PASS | — | PASS (paper) · blocked | — | ESPN reviewed, no point deduction | away Road B2B / home B2B | away +0.000 + +0.000 = +0.000 pts (No deduction) / home +0.000 + +0.000 = +0.000 pts (No deduction) | away offense -3.610, opponent offense +0.924 pts / home offense -2.610, opponent offense +0.876 pts | close +1.379 pts |
+Scorecard grades Over decisions at the recorded alternate; pushes and pending games are excluded. Unders are paper-only. Missing alternate prices are not assumed.
 
-Market totals are FanDuel via The Odds API or the [public fallback](https://oddsandmarkets.com/odds/nba?date=2026-12-28&market=total). Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. Under guardrails also block raw model totals more than 6 points below the current DraftKings line. Replacement shows gross injury deduction + offset = net; unavailable inputs do not produce an offset. B2B defense is the points added to the opponent, and late-game pace is a total-points change. Adjustments are shown to 0.001 point; a dash marks an unavailable value or exact alternate price.
+## Table 1: Over Totals
 
-## Suggested daily parlays
+| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Win % | Decision | Reason |
+|---|---|---:|---:|---:|---|---:|---:|---|---|
+| 7:30 PM | Pelicans @ Raptors | 108.6 | 112.1 | 220.7 | — / — | — | — | PASS | Injuries Unavailable |
+| 8:00 PM | Cavaliers @ Celtics | 104.2 | 116.0 | 220.2 | — / — | — | — | PASS | Injuries Unavailable |
+| 9:00 PM | Warriors @ Suns | 107.5 | 114.5 | 222.0 | — / — | — | — | PASS | Injuries Unavailable |
+| 10:30 PM | Timberwolves @ Nuggets | 111.1 | 113.8 | 224.9 | — / — | — | — | PASS | Injuries Unavailable |
 
-No parlay. At least two distinct games need a PLAY or STRONG LEAN.
+## Table 2: Under Totals
+
+| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Win % | Decision | Reason |
+|---|---|---:|---:|---:|---|---:|---:|---|---|
+| 7:30 PM | Pelicans @ Raptors | 108.6 | 112.1 | 220.7 | — / — | — | — | PASS | Paper-only under |
+| 8:00 PM | Cavaliers @ Celtics | 104.2 | 116.0 | 220.2 | — / — | — | — | PASS | Paper-only under |
+| 9:00 PM | Warriors @ Suns | 107.5 | 114.5 | 222.0 | — / — | — | — | PASS | Paper-only under |
+| 10:30 PM | Timberwolves @ Nuggets | 111.1 | 113.8 | 224.9 | — / — | — | — | PASS | Paper-only under |
