@@ -51,7 +51,7 @@ class OddsClient:
         start = datetime.combine(day, datetime.min.time(), ET)
         end = datetime.combine(day + timedelta(days=1), datetime.min.time(), ET)
         utc = lambda t: t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        rows = self.request(f"{NBA}/odds", bookmakers="draftkings,fanduel", markets="totals",
+        rows = self.request(f"{NBA}/odds", bookmakers="draftkings,fanduel", markets="totals,spreads",
                             oddsFormat="american", commenceTimeFrom=utc(start), commenceTimeTo=utc(end))
         if isinstance(rows, list):
             self.status = "OK"
@@ -108,6 +108,26 @@ def quote_prices(book, market_key, now, targets=None):
 def team_matches(name, abbreviation):
     nickname = TEAM_NAMES.get(abbreviation)
     return nickname is not None and (name == nickname or name.endswith(" " + nickname))
+
+
+def home_spread(book, game, now):
+    for market in book.get("markets", []):
+        if market.get("key") != "spreads":
+            continue
+        stamp = market.get("last_update") or book.get("last_update")
+        try:
+            if not stamp or not timedelta(0) <= now - instant(stamp) <= timedelta(minutes=25):
+                continue
+            outcomes = {side: [number(item, "point") for item in market.get("outcomes", [])
+                               if team_matches(item.get("name", ""), game[side])]
+                        for side in ("home", "away")}
+            home, away = outcomes["home"], outcomes["away"]
+            if len(home) == len(away) == 1 and home[0] is not None and away[0] is not None \
+                    and isfinite(home[0]) and home[0] == -away[0]:
+                return home[0]
+        except (ValueError, TypeError):
+            continue
+    return None
 
 
 def restore_verified_openers(games, state, day, prior_dir):
@@ -176,6 +196,9 @@ def apply_main(games, events, day, state, *, now=None):
             prefix = BOOKS.get(book.get("key"))
             if prefix is None:
                 continue
+            spread = home_spread(book, game, now)
+            if spread is not None and (prefix == "dk" or game.get("home_spread") is None):
+                game["home_spread"] = spread
             prices = quote_prices(book, "totals", now)
             if not prices:
                 continue

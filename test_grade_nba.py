@@ -19,6 +19,9 @@ Pre-tip refresh · Updated 2026-12-16 {stamp} ET
 
 
 class GradeTests(unittest.TestCase):
+    def test_new_structured_report_is_not_parsed_as_legacy(self):
+        self.assertEqual(grade.snapshots("# NBA daily picks · 2026-12-16\n\n## Table 1: Over Totals\n", "new"), [])
+
     def test_latest_decision_replaces_previous_including_pass(self):
         texts = {
             "a": report("10:00 AM", "PLAY"),

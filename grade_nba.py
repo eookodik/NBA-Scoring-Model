@@ -30,6 +30,9 @@ def git(*args):
 
 
 def snapshots(text, commit):
+    # New reports use the structured history ledger instead of parsing tables.
+    if "## Full slate" not in text:
+        return []
     heading = re.search(r"^# NBA daily picks · (\d{4}-\d\d-\d\d)$", text, re.M)
     updated = re.search(r"Updated (\d{4}-\d\d-\d\d \d{1,2}:\d\d [AP]M) ET", text)
     if not heading or not updated:

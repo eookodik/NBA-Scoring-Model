@@ -12,6 +12,8 @@ on:
       - "ppp.py"
       - "odds_api.py"
       - "slate_report.py"
+      - "slate_tracking.py"
+      - "grade_nba.py"
       - "dk_alt_quotes.csv"
       - "fanduel_slate.csv"
   schedule:
@@ -222,14 +224,11 @@ jobs:
             exit 0
           fi
           report=nba-output/reports/ppp/daily_slate.md
-          if grep -q '^Post-tip snapshot' "$report"; then
-            exit 0
-          fi
           git fetch origin main
           git merge --ff-only origin/main
           mkdir -p results
           cp "$report" results/README.md
-          git add -- results/README.md
+          git add -- results/README.md results/daily_slate.json results/history_log.csv
           if ! git diff --cached --quiet; then
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -m "Publish NBA picks for $NBA_REPORT_DATE"

@@ -190,7 +190,7 @@ def actual_alt_prices(row):
     return " / ".join(offers) or "—"
 
 
-def write_slate(path, rows, day, *, generated=None):
+def write_slate(path, rows, day, *, generated=None, history=None):
     now = generated or datetime.now(ET)
     slate = [r for r in rows if r["forecast_date_et"] == day.isoformat()]
     first = min((instant(r["tip_et"]) for r in slate), default=None)
@@ -202,58 +202,45 @@ def write_slate(path, rows, day, *, generated=None):
         stage = "Pre-tip refresh"
     else:
         stage = "Early preview"
-    lines = [
-        f"# NBA daily picks · {day.isoformat()}", "",
-        f"{stage} · Updated {now.astimezone(ET):%Y-%m-%d %I:%M %p} ET", "",
-        "## PLAY and STRONG LEAN", "",
-    ]
-    picks = top_picks(slate)
-    for _, matchup, side, level, target, chance in picks:
-        lines.append(f"- **{level}** · {matchup} Over {target:g} · {chance:.1%}")
-    if not picks:
-        lines.append("No PLAY or STRONG LEAN at the available FanDuel totals.")
-    lines.extend([
-        "", "## Full slate", "",
-        "| Tip ET | Matchup | Market Total | Model Total | Over -3 % | Over Rating | Under +3 % | Under Rating | Actual Alt Price | Injury Adjustments | Rest | Replacement Scoring | B2B Split | Late-Game Pace |",
-        "|---|---|---:|---:|---|---|---|---|---|---|---|---|---|---|",
-    ])
+    from slate_tracking import decisions
 
-    def alt(row, side):
-        target = row[f"fd_{side}_target"]
-        primary, blend = row[f"fd_{side}_probability"], row[f"fd_{side}_blend"]
-        if target is None or primary is None or blend is None:
-            return "—"
-        return f"{target:g} · {primary:.1%} / {blend:.1%}"
-
-    def rated(row, side):
-        label = row[f"fd_{side}_rating"]
-        guard = "guardrail_status" if side == "over" else "under_guardrail_status"
-        return label + (" (paper)" if side == "under" else "") + (" · blocked" if row["fd_total"] is not None and row[guard] == "BLOCKED" else "")
-
-    for row in slate:
-        total = f'{row["fd_total"]:g}' if row["fd_total"] is not None else "—"
-        tip = instant(row["tip_et"]).strftime("%I:%M %p").lstrip("0")
-        details = injury_summary(row).replace("|", "/").replace("\n", " ")
-        lines.append(f'| {tip} | {matchup_name(row)} | {total} | {row["four_factors"]:.1f} | {alt(row, "over")} | '
-                     f'{rated(row, "over")} | {alt(row, "under")} | {rated(row, "under")} | {actual_alt_prices(row)} | {details} | {rest_summary(row)} | '
-                     f'{replacement_summary(row)} | {b2b_summary(row)} | {row["late_game_script"]} {row["late_game_adjustment"]:+.3f} pts |')
-    if not slate:
-        lines.append("| — | No games in this slate | — | — | — | — | — | — | — | — | — | — | — | — |")
-    lines.extend(["", f"Market totals are FanDuel via The Odds API or the [public fallback]({source_url(day)}). "
-                  "Percentages are Four Factors / 75–25 blend. DraftKings supplies movement. "
-                  "Unders are paper-only, including PLAY and STRONG LEAN ratings; they are excluded from active picks and parlays. "
-                  "Under guardrails also block raw model totals more than 6 points below the current DraftKings line. "
-                  "Replacement shows gross injury deduction + offset = net; unavailable inputs do not produce an offset. "
-                  "B2B defense is the points added to the opponent, and late-game pace is a total-points change. "
-                  "Adjustments are shown to 0.001 point; a dash marks an unavailable value or exact alternate price.", "",
-                  "## Suggested daily parlays", ""])
-    tickets = suggested_parlays(picks)
-    if not tickets:
-        lines.append("No parlay. At least two distinct games need a PLAY or STRONG LEAN.")
-    for index, (score, legs) in enumerate(tickets, 1):
-        labels = [f"{leg[1]} {leg[2].title()} {leg[4]:g} ({leg[3]})" for leg in legs]
-        lines.append(f"- **Parlay {index} · {score:.1%} estimated** · " + " + ".join(labels))
-    if tickets:
-        lines.extend(["", "Paper estimates multiply the individual Four Factors probabilities under an independence assumption. "
-                      "Check that the listed alternates are available before use."])
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    slate = sorted(slate, key=lambda row: instant(row["tip_et"]))
+    records = decisions(slate, day)
+    if history is not None:
+        saved = {(r["game_id"], r["market"]): r for r in history if r["date"] == day.isoformat()}
+        for record in records:
+            saved.setdefault((record["game_id"], record["market"]), record)
+        records = sorted(saved.values(), key=lambda r: (instant(r["start_et"]), r["matchup"], r["market"]))
+    lines = [f"# NBA daily picks · {day.isoformat()}", "",
+             f"{stage} · Updated {now.astimezone(ET):%Y-%m-%d %I:%M %p} ET", "",
+             "## PLAY vs. PASS Performance Scorecard", "",
+             "| Decision | W–L | Win % |", "|---|---:|---:|"]
+    for label, decision in (("Active Plays", "PLAY"), ("Passed Games", "PASS")):
+        settled = [r for r in history or [] if r["decision"] == decision and r["market"] == "Over"]
+        wins = sum(r.get("result") == "WIN" for r in settled)
+        losses = sum(r.get("result") == "LOSS" for r in settled)
+        pct = f"{wins / (wins + losses):.1%}" if wins + losses else "—"
+        lines.append(f"| {label} | {wins}–{losses} | {pct} |")
+    lines.extend(["", "Scorecard grades Over decisions at the recorded alternate; pushes and pending games are excluded. "
+                  "Unders are paper-only. Missing alternate prices are not assumed.", ""])
+    for side in ("Over", "Under"):
+        lines.extend([f"## Table {1 if side == 'Over' else 2}: {side} Totals", "",
+                      "| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Win % | Decision | Reason |",
+                      "|---|---|---:|---:|---:|---|---:|---:|---|---|"])
+        for record in (r for r in records if r["market"] == side):
+            target, price = record["buy_down_line"], record["odds"]
+            target = float(target) if target not in ("", None) else None
+            price = float(price) if price not in ("", None) else None
+            pick = f"{side} {target:g}" if target is not None else "—"
+            pick += f" / {int(price):+d}" if price is not None else " / —"
+            edge = f'{float(record["edge"]):+.1f}' if record["edge"] not in ("", None) else "—"
+            chance = record.get("win_probability")
+            chance = float(chance) if chance not in ("", None) else None
+            pct = f"{chance:.1%}" if chance is not None else "—"
+            tip = instant(record["start_et"]).strftime("%I:%M %p").lstrip("0")
+            reason = record["reason"].replace("|", "/").replace("\n", " ")
+            lines.append(f'| {tip} | {record["matchup"]} | {float(record["away_proj"]):.1f} | '
+                         f'{float(record["home_proj"]):.1f} | {float(record["total_proj"]):.1f} | {pick} | '
+                         f'{edge} | {pct} | {record["decision"]} | {reason} |')
+        lines.append("")
+    path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")

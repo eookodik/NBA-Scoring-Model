@@ -28,7 +28,7 @@ MARKET_COLUMNS = ("dk_open", "open_anchored", "open_ridge")
 OPEN_WEIGHT = .75
 WIDE_SPREAD = 1.25
 DIVERGENCE_POINTS = 6
-ANTI_STEAM_POINTS = -1.0
+ANTI_STEAM_POINTS = -1.5
 RIDGE_MIN_GAMES = 40
 RIDGE_ALPHA = 25
 
@@ -200,6 +200,39 @@ def under_probability(forecast, line, errors, *, spread_scale=1):
     return 1 - over if over is not None else None
 
 
+def over_guardrail(opening, current, target, forecast, away, home, pace, away_top=False, home_top=False):
+    if min(away, home) < 106:
+        exception = pace >= 102 and ((away_top and away >= 122 and home >= 102) or
+                                     (home_top and home >= 122 and away >= 102))
+        if not exception:
+            return "BLOCKED", "TWO_SIDED_FLOOR", False
+    if opening is None or current is None or target is None:
+        return "UNAVAILABLE", "MARKET_UNAVAILABLE", False
+    drop = opening - current
+    edge = forecast - target
+    if drop >= 1.5 and edge < 3.5:
+        return "BLOCKED", "ANTI_STEAM", False
+    return "PASS", "", drop >= 1.5 and edge >= 4
+
+
+def matchup_boost(base, injury):
+    mismatch_away = (base["away_top_offense"] and base["home_bottom_defense"]
+                     and injury.get("away_creator_status") == "Active")
+    mismatch_home = (base["home_top_offense"] and base["away_bottom_defense"]
+                     and injury.get("home_creator_status") == "Active")
+    if mismatch_away or mismatch_home:
+        return (1.25 if mismatch_away and mismatch_home else 2.5 if mismatch_away else 0.,
+                1.25 if mismatch_away and mismatch_home else 2.5 if mismatch_home else 0.)
+    return (1., 1.) if base["both_top_pace"] else (0., 0.)
+
+
+def blowout_block(home_spread, injury):
+    if home_spread is None or abs(home_spread) < 14.5:
+        return False
+    underdog = "home" if home_spread > 0 else "away"
+    return injury.get(f"{underdog}_creator_status") == "Out"
+
+
 def market_log(game, base, four, errors, quote):
     actual = base["actual_total"]
     archived = base["archived_book"] == "DraftKings"
@@ -208,8 +241,11 @@ def market_log(game, base, four, errors, quote):
     main_price = None if archived else number(game, "dk_pregame_main_over_price")
     line_type = ("ARCHIVED_CLOSE" if archived else "PREGAME_SNAPSHOT") if line is not None else None
     move = line - opening if line is not None and opening is not None else None
-    guardrail = "UNAVAILABLE" if move is None else "BLOCKED" if move <= ANTI_STEAM_POINTS else "PASS"
     buy_down = line - 3 if line is not None else None
+    anti_steam = move is not None and move <= ANTI_STEAM_POINTS
+    guardrail = ("UNAVAILABLE" if move is None else
+                 "BLOCKED" if anti_steam and four - buy_down < 3.5 else "PASS")
+    buy_low = anti_steam and four - buy_down >= 4.0
     buy_up = line + 3 if line is not None else None
     under_guardrail = (
         "BLOCKED" if (move is not None and move >= 1.0) or (line is not None and four < line - DIVERGENCE_POINTS)
@@ -249,7 +285,7 @@ def market_log(game, base, four, errors, quote):
         dk_open_source=("ESPN DraftKings archive" if archived else game.get("dk_pregame_open_source", "ESPN DraftKings opener")) if opening is not None else None,
         dk_main_market_source=game.get("source") if archived else (game.get("dk_pregame_market_source") or "ESPN DraftKings scoreboard") if line is not None else None,
         dk_main_captured_utc=None if archived else game.get("dk_pregame_capture_utc"),
-        dk_line_delta=move, guardrail_status=guardrail, dk_log_buy_down=buy_down,
+        dk_line_delta=move, guardrail_status=guardrail, buy_low_over=buy_low, dk_log_buy_down=buy_down,
         dk_main_over_price=main_price, dk_main_break_even=break_even(main_price),
         ff_over_standard=probability(four, line, ff_errors, spread_scale=WIDE_SPREAD),
         ff_over_buy_down=probability(four, buy_down, ff_errors, spread_scale=WIDE_SPREAD),
@@ -298,8 +334,8 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
         for game in daily:
             game_id = game["game_id"]
             base = reference[game_id]
-            if base["variant"] != "Pace × efficiency":
-                continue
+            fallback = base["variant"] != "Pace × efficiency"
+            override = overrides.get(game_id, {})
             away, home = game["away"], game["home"]
             keys = (("away", away, home, -1.1), ("home", home, away, 1.1))
             side_results = {}
@@ -313,9 +349,15 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                     base[f"{'home' if side == 'away' else 'away'}_back_to_back"],
                 )
             af, hf = (side_results[s][0] for s in ("away", "home"))
+            if fallback:
+                af, hf = base["away_forecast"], base["home_forecast"]
             late_adjustment = late_game_adjustment(af, hf, ot)
             af += late_adjustment / 2
             hf += late_adjustment / 2
+            away_boost, home_boost = matchup_boost(base, override) if not fallback else (0., 0.)
+            pace_boost = away_boost + home_boost
+            af += away_boost
+            hf += home_boost
             four = af + hf
             simple = base["efficiency_cross_check"]
             ensemble = FOUR_FACTORS_WEIGHT * four + (1 - FOUR_FACTORS_WEIGHT) * simple
@@ -369,7 +411,10 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                        ridge_prior_games=len(ridge_training), ridge_fitted=ridge_fit is not None and opening is not None,
                        prior_open_calibration_games=len(errors["open_anchored"]),
                        prior_calibration_games=len(errors["ensemble"]))
-            override = overrides.get(game_id, {})
+            row["forecast_variant"] = base["variant"]
+            row["home_spread"] = number(game, "home_spread")
+            row["away_creator_status"] = override.get("away_creator_status", "Unknown")
+            row["home_creator_status"] = override.get("home_creator_status", "Unknown")
             for side, other in (("away", "home"), ("home", "away")):
                 row[f"{side}_replacement_offset"] = number(override, f"{side}_replacement_offset")
                 row[f"{side}_injury_gross"] = number(override, f"{side}_injury_gross")
@@ -391,8 +436,31 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             for key in ("four_factors", "open_anchored", "open_ridge"):
                 row[f"{key}_wide_probability"] = probability(row[key], target, errors[key], spread_scale=WIDE_SPREAD)
             row.update(market_log(game, base, four, errors, quotes.get(game_id, {})))
+            dk_guard, dk_code, dk_buy_low = over_guardrail(
+                row["dk_log_open"], row["dk_current_or_close"], row["dk_log_buy_down"],
+                four, af, hf, base["pace"], base["away_top_offense"], base["home_top_offense"])
+            if game.get("auto_pregame") and game.get("injury_auto_status") != "ESPN_REVIEWED":
+                dk_guard, dk_code, dk_buy_low = "UNAVAILABLE", "INJURIES_UNAVAILABLE", False
+            if fallback:
+                dk_guard, dk_code, dk_buy_low = "UNAVAILABLE", "INSUFFICIENT_BOXES", False
+            if blowout_block(row["home_spread"], override):
+                dk_guard, dk_code, dk_buy_low = "BLOCKED", "BLOCKED_BLOWOUT_PACE", False
+            row.update(guardrail_status=dk_guard, over_block_code=dk_code, buy_low_over=dk_buy_low)
             fd = number(game, "report_fd_total")
             row["fd_total"] = fd
+            fd_guard, fd_code, fd_buy_low = over_guardrail(
+                row["dk_log_open"], row["dk_current_or_close"],
+                fd - 3 if fd is not None else None, four, af, hf, base["pace"],
+                base["away_top_offense"], base["home_top_offense"])
+            if game.get("auto_pregame") and game.get("injury_auto_status") != "ESPN_REVIEWED":
+                fd_guard, fd_code, fd_buy_low = "UNAVAILABLE", "INJURIES_UNAVAILABLE", False
+            if fallback:
+                fd_guard, fd_code, fd_buy_low = "UNAVAILABLE", "INSUFFICIENT_BOXES", False
+            if blowout_block(row["home_spread"], override):
+                fd_guard, fd_code, fd_buy_low = "BLOCKED", "BLOCKED_BLOWOUT_PACE", False
+            row.update(fd_over_guardrail_status=fd_guard, fd_over_block_code=fd_code,
+                       fd_buy_low_over=fd_buy_low)
+            row["pace_matchup_boost"] = pace_boost
             for field in ("fd_tracked_open", "fd_tracked_open_over_price", "fd_tracked_open_under_price", "fd_tracked_open_source"):
                 row[field] = game.get(field)
             row["fd_market_source"] = ("The Odds API" if game.get("fd_api_current") is not None else "Odds & Markets") if fd is not None else None
@@ -402,7 +470,7 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                               "api_alt_over_line", "api_alt_over_price", "api_alt_over_observed_utc",
                               "api_alt_under_line", "api_alt_under_price", "api_alt_under_observed_utc"):
                     row[f"{prefix}_{field}"] = game.get(f"{prefix}_{field}")
-            for side, offset, guard in (("over", -3, "guardrail_status"), ("under", 3, "under_guardrail_status")):
+            for side, offset, guard in (("over", -3, "fd_over_guardrail_status"), ("under", 3, "under_guardrail_status")):
                 target = fd + offset if fd is not None else None
                 cdf = probability if side == "over" else under_probability
                 primary = cdf(four, target, errors["four_factors"], spread_scale=WIDE_SPREAD)
@@ -413,7 +481,8 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                                row["guardrail_status"], OVER_SCREEN, BLEND_SCREEN)
             row.update(comparison_fields(row, qualifies))
             rows.append(row)
-            day_results.append((row, features))
+            if not fallback:
+                day_results.append((row, features))
 
         for row, features in day_results:
             if row["actual_total"] is not None and (day <= benchmark_end or rolling_calibration):
@@ -446,7 +515,8 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
 
 def review(rows, benchmark_end):
     benchmark = [row for row in rows if date.fromisoformat(row["tip_et"][:10]) <= benchmark_end
-                 and row["actual_total"] is not None and row["close"] is not None]
+                 and row["actual_total"] is not None and row["close"] is not None
+                 and row["forecast_variant"] == "Pace × efficiency"]
     result = dict(games=len(benchmark), through=str(benchmark_end),
                   unconditional_buy_down_wlp=[sum(r["buy_down_result"] == k for r in benchmark) for k in "WLP"])
     result["mae"] = {
@@ -512,6 +582,8 @@ def write_daily_log(path, rows, log_date):
               "away_replacement_status", "home_replacement_status", "away_replacement_detail", "home_replacement_detail",
               "away_b2b_offense", "home_b2b_offense", "away_b2b_defense", "home_b2b_defense",
               "late_game_adjustment", "late_game_script",
+              "forecast_variant", "pace_matchup_boost", "home_spread", "away_creator_status",
+              "home_creator_status", "over_block_code", "fd_over_block_code",
               "away_rest_tag", "home_rest_tag", "away_heavy_starters", "home_heavy_starters",
               "away_fatigue_adjustment", "home_fatigue_adjustment",
               "dk_paper_alt_line", "dk_paper_alt_price", "dk_paper_alt_price_source",
@@ -709,7 +781,7 @@ def main():
         candidates = [
             r["game_id"] for r in rows if r["game_id"] in matched_odds
             and (r["roi_qualifies"] or r["under_paper_qualifies"]
-                 or select(r["fd_over_probability"], r["fd_over_blend"], r["guardrail_status"], OVER_SCREEN, BLEND_SCREEN)
+                 or select(r["fd_over_probability"], r["fd_over_blend"], r["fd_over_guardrail_status"], OVER_SCREEN, BLEND_SCREEN)
                  or select(r["fd_under_probability"], r["fd_under_blend"], r["under_guardrail_status"], OVER_SCREEN, BLEND_SCREEN))
         ]
         if candidates and client.can_spend():
@@ -727,7 +799,9 @@ def main():
     if args.log_date:
         write_daily_log(args.out / "daily_market_log.csv", rows, args.log_date)
     if args.fanduel_report:
-        write_slate(args.out / "daily_slate.md", rows, args.log_date)
+        from slate_tracking import update
+        history = update(rows, args.log_date, Path("results"))
+        write_slate(args.out / "daily_slate.md", rows, args.log_date, history=history)
     metrics = review(rows, args.benchmark_end)
     if args.odds_api:
         metrics["odds_api"] = client.summary()

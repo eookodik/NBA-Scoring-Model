@@ -113,7 +113,20 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False, work
 
     home_n, home_o, home_d, home_pace = box_profile(home_history)
     away_n, away_o, away_d, away_pace = box_profile(away_history)
+    profiles = {team: box_profile(team_history) for team, team_history in history.items()}
+    qualified = {team: profile for team, profile in profiles.items() if profile[0] >= 5}
+    ranks_ready = len(qualified) >= 30
+    offense_rank = {team: rank for rank, (team, _) in enumerate(
+        sorted(qualified.items(), key=lambda item: (-item[1][1], item[0])), 1)}
+    defense_rank = {team: rank for rank, (team, _) in enumerate(
+        sorted(qualified.items(), key=lambda item: (-item[1][2], item[0])), 1)}
+    pace_rank = {team: rank for rank, (team, _) in enumerate(
+        sorted(qualified.items(), key=lambda item: (-item[1][3], item[0])), 1)}
     pace = (home_pace + away_pace)/2
+    home_adjust += (number(injury, "away_defense_adj_per100") or 0) * pace / 100
+    away_adjust += (number(injury, "home_defense_adj_per100") or 0) * pace / 100
+    cross_home += (number(injury, "away_defense_adj_per100") or 0) * pace / 100
+    cross_away += (number(injury, "home_defense_adj_per100") or 0) * pace / 100
     if min(home_n, away_n) >= 5:
         home_eff = league_eff + .75 * (home_o - league_eff + away_d - league_eff)
         away_eff = league_eff + .75 * (away_o - league_eff + home_d - league_eff)
@@ -135,6 +148,12 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False, work
                 away_adjustment=away_adjust, home_adjustment=home_adjust,
                 injury_review=injury.get("injury_review") or "Unavailable",
                 injury_review_utc=injury.get("injury_review_utc"), injury_source=injury.get("injury_source"),
+                away_top_offense=ranks_ready and offense_rank.get(game["away"], 31) <= 8,
+                home_top_offense=ranks_ready and offense_rank.get(game["home"], 31) <= 8,
+                away_bottom_defense=ranks_ready and defense_rank.get(game["away"], 31) <= 8,
+                home_bottom_defense=ranks_ready and defense_rank.get(game["home"], 31) <= 8,
+                both_top_pace=ranks_ready and all(pace_rank.get(team, 31) <= 10
+                                                  for team in (game["away"], game["home"])),
                 pace=round(pace, 2), away_forecast=round(away, 2), home_forecast=round(home, 2),
                 model_total=round(home + away, 2), model_minus_3=round(home + away - 3, 2),
                 efficiency_cross_check=round(cross_home + cross_away, 2),
