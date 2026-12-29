@@ -189,6 +189,11 @@ def actual_alt_prices(row):
     return " / ".join(offers) or "—"
 
 
+def table_cell(value):
+    value = re.sub(r"<\s*br\s*/?\s*>", " ", str(value), flags=re.IGNORECASE)
+    return " ".join(value.replace("|", "/").split())
+
+
 def write_slate(path, rows, day, *, generated=None, history=None):
     now = generated or datetime.now(ET)
     slate = [r for r in rows if r["forecast_date_et"] == day.isoformat()]
@@ -243,9 +248,9 @@ def write_slate(path, rows, day, *, generated=None, history=None):
             ff = record.get("four_factors_probability")
             ff_pct = f"{float(ff):.1%}" if ff not in ("", None) else pct
             tip = instant(record["start_et"]).strftime("%I:%M %p").lstrip("0")
-            reason = record["reason"].replace("|", "/").replace("\n", " ")
-            lines.append(f'| {tip} | {record["matchup"]} | {float(record["away_proj"]):.1f} | '
-                         f'{float(record["home_proj"]):.1f} | {float(record["total_proj"]):.1f} | {pick} | '
-                         f'{edge} | {ff_pct} | {blend_pct} | {pct} | {record["decision"]} | {reason} |')
+            cells = (tip, record["matchup"], f'{float(record["away_proj"]):.1f}',
+                     f'{float(record["home_proj"]):.1f}', f'{float(record["total_proj"]):.1f}',
+                     pick, edge, ff_pct, blend_pct, pct, record["decision"], record["reason"])
+            lines.append("| " + " | ".join(table_cell(cell) for cell in cells) + " |")
         lines.append("")
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")

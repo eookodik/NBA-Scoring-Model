@@ -112,6 +112,26 @@ class SlateTrackingTests(unittest.TestCase):
         self.assertNotIn("Injury Rates Incomplete", reason)
         self.assertLessEqual(len(reason), 176)
 
+    def test_report_sanitizes_every_table_cell(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            row = self.row()
+            history = update([row], date(2026, 12, 10), tmp,
+                             now=datetime(2026, 12, 10, 18, tzinfo=ET),
+                             fetch=lambda _: {}, legacy_path=Path(tmp) / "missing")
+            for record in history:
+                record["matchup"] = "Warriors<br/>\\n\\n @ Knicks".replace("\\n", "\n")
+                record["reason"] = "Starter out<BR>\\n\\nedge".replace("\\n", "\n")
+            path = Path(tmp) / "README.md"
+            write_slate(path, [row], date(2026, 12, 10), history=history)
+            text = path.read_text()
+            self.assertNotRegex(text, r"(?i)<\s*br\s*/?\s*>")
+            rows = [line for line in text.splitlines() if "Warriors" in line]
+            self.assertEqual(len(rows), 2)
+            for line in rows:
+                self.assertEqual(len(line.split("|")), 14)
+                self.assertIn("Warriors @ Knicks", line)
+                self.assertIn("Starter out edge", line)
+
 
 if __name__ == "__main__":
     unittest.main()

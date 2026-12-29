@@ -4,8 +4,8 @@ import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from live_inputs import injury_override, player_rates
-from model import read_csv
+from live_inputs import injury_override, parse_team_statistics, player_rates
+from model import bounded_scores, read_csv
 from ppp import blowout_block, evaluate, late_game_adjustment, matchup_boost, projected_score
 from slate_report import write_slate
 
@@ -99,8 +99,66 @@ class ReplacementTests(unittest.TestCase):
             self.assertFalse(entries)
             self.assertEqual(recent["AAA"], [None])
 
+    def test_cached_pace_is_possession_weighted_average(self):
+        entries = {("AAA", str(i)): [18, 36, 20, 100, 30, 100, 110, 100, 0, 0, 10500]
+                   for i in range(3)}
+        entries["AAA", "out"] = [24, 36, 40, 100, 30, 100, 100, 100, 0, 0, 10000]
+        result = injury_override(self.payload, self.comp, self.rates, self.recent,
+                                 self.capture, "1", 1, entries)
+        self.assertAlmostEqual(result["home_pace_adjustment"], 5 * 30 / 48)
+
 
 class ContextTests(unittest.TestCase):
+    def test_extreme_replacement_inputs_cannot_escape_score_bounds(self):
+        stats = parse_team_statistics({"athletes": [
+            {"athlete": {"id": "starter"}, "stats": [
+                {"name": "totalPoints", "value": 1800},
+                {"name": "totalMinutes", "value": 2400},
+                {"name": "gamesPlayed", "value": 80},
+                {"name": "pace", "value": 150000}]},
+            *[{"athlete": {"id": str(i)}, "stats": [
+                {"name": "totalPoints", "value": 1600},
+                {"name": "totalMinutes", "value": 1600},
+                {"name": "gamesPlayed", "value": 80}]} for i in range(3)],
+        ]})
+        self.assertEqual(stats["players"]["starter"]["pts36"], 27)
+        self.assertEqual(stats["players"]["starter"]["pace"], 120)
+        games, boxes = read_csv("ppp_games.csv"), read_csv("ppp_boxes.csv")
+        target = games[-1]
+        comp = {"competitors": [
+            {"homeAway": "home", "team": {"id": "1", "abbreviation": target["home"]}},
+            {"homeAway": "away", "team": {"id": "2", "abbreviation": target["away"]}},
+        ]}
+        injury = injury_override(
+            {"injuries": [{"team": {"id": "1"}, "injuries": [
+                {"athlete": {"id": "starter", "displayName": "Starter"}, "status": "Out"}]}]},
+            comp, {}, {}, datetime(2026, 1, 1, tzinfo=timezone.utc), target["game_id"], 1,
+            team_statistics={"1": stats})
+        parsed_row = next(r for r in evaluate(games, boxes, {target["game_id"]: injury}, date(2026, 12, 7))
+                          if r["game_id"] == target["game_id"])
+        self.assertEqual(injury["home_replacement_status"], "Applied")
+        for side in ("away", "home"):
+            self.assertTrue(85 <= parsed_row[f"four_factors_{side}"] <= 145)
+        for value in (1e6, -1e6):
+            override = {"injury_review": "Adjusted", "injury_source": "test",
+                        "injury_review_utc": "2026-01-01T00:00Z", "slate_order": "1",
+                        "away_points_adj": value, "home_points_adj": value,
+                        "away_defense_collapse_points": value, "home_defense_collapse_points": value,
+                        "away_pace_adjustment": value}
+            row = next(r for r in evaluate(games, boxes, {target["game_id"]: override}, date(2026, 12, 7))
+                       if r["game_id"] == target["game_id"])
+            for prefix in ("v1", "baseline", "four_factors", "ensemble"):
+                for side in ("away", "home"):
+                    score = row[f"{prefix}_{side}"]
+                    if score > 150:
+                        raise ValueError(f"{prefix} {side} projection exceeds 150: {score}")
+                    self.assertTrue(85 <= score <= 145, (prefix, side, score))
+                self.assertTrue(175 <= row[prefix] <= 275)
+            self.assertLessEqual(abs(row["away_injury_adjustment"]), 12)
+            self.assertLessEqual(abs(row["home_injury_adjustment"]), 12)
+        self.assertEqual(bounded_scores(85, 85), (87.5, 87.5))
+        self.assertEqual(bounded_scores(145, 145), (137.5, 137.5))
+
     def test_matchup_boost_requires_active_creator(self):
         base = dict(away_top_offense=True, home_bottom_defense=True, home_top_offense=False,
                     away_bottom_defense=False, both_top_pace=False)

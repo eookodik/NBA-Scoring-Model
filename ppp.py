@@ -13,7 +13,7 @@ from collect import write_csv
 from live_inputs import heavy_starters, load_live_inputs
 from odds_api import OddsClient, apply_alternates, apply_main, restore_verified_openers
 from slate_report import fanduel_totals, rating, write_slate
-from model import ET, grade, instant, number, read_csv, run
+from model import ET, bounded, bounded_scores, grade, instant, number, read_csv, run
 from roi import (ALT_DEFAULT, compare, comparison_fields, historical_comparison, markdown_table,
                  paper_hit_rates, paper_markdown, save_live, select)
 
@@ -251,7 +251,7 @@ def market_log(game, base, four, errors, quote):
         "BLOCKED" if (move is not None and move >= 1.0) or (line is not None and four < line - DIVERGENCE_POINTS)
         else "UNAVAILABLE" if move is None or line is None else "PASS"
     )
-    blend = OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four if opening is not None else None
+    blend = bounded(OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four, 175., 275.) if opening is not None else None
     alt_line, alt_price, stake = (number(quote, key) for key in ("dk_alt_over_line", "dk_alt_over_price", "placed_stake"))
     paper_alt_quote = alt_price if alt_line == buy_down else None
     paper_price = (paper_alt_quote if paper_alt_quote is not None else ALT_DEFAULT) if game.get("auto_pregame") and buy_down is not None else None
@@ -358,12 +358,13 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             pace_boost = away_boost + home_boost
             af += away_boost
             hf += home_boost
+            af, hf = bounded_scores(af, hf)
             four = af + hf
             simple = base["efficiency_cross_check"]
             ensemble = FOUR_FACTORS_WEIGHT * four + (1 - FOUR_FACTORS_WEIGHT) * simple
             opening = base["archived_open"] if base["archived_book"] == "DraftKings" else None
             gap = four - opening if opening is not None else None
-            anchored = OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four if opening is not None else None
+            anchored = bounded(OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four, 175., 275.) if opening is not None else None
             # A game total alone supplies no team split. Preserve the Four Factors margin.
             market_shift = (anchored - four) / 2 if anchored is not None else None
             close = base["archived_close"]
@@ -375,7 +376,15 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                              )
             ridge = (opening + ridge_residual(features, ridge_fit)
                      if opening is not None and ridge_fit is not None else anchored)
+            if ridge is not None:
+                ridge = bounded(ridge, 175., 275.)
             ridge_shift = (ridge - four) / 2 if ridge is not None else None
+            anchored_sides = bounded_scores(af + market_shift, hf + market_shift) if market_shift is not None else None
+            ridge_sides = bounded_scores(af + ridge_shift, hf + ridge_shift) if ridge_shift is not None else None
+            if anchored_sides:
+                anchored = sum(anchored_sides)
+            if ridge_sides:
+                ridge = sum(ridge_sides)
             actual = base["actual_total"]
             row = dict(game_id=game_id, tip_et=base["tip_et"], forecast_date_et=str(day),
                        stats_cutoff_utc=cutoff.isoformat(), away=away, home=home, away_actual=base["away_final"],
@@ -402,12 +411,12 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                        dk_open=opening, open_gap=round(gap, 3) if gap is not None else None,
                        open_divergence=abs(gap) > DIVERGENCE_POINTS if gap is not None else None,
                        open_anchored=round(anchored, 3) if anchored is not None else None,
-                       open_anchored_away=round(af + market_shift, 3) if market_shift is not None else None,
-                       open_anchored_home=round(hf + market_shift, 3) if market_shift is not None else None,
+                       open_anchored_away=round(anchored_sides[0], 3) if anchored_sides else None,
+                       open_anchored_home=round(anchored_sides[1], 3) if anchored_sides else None,
                        dk_move=move, anti_steam=move <= ANTI_STEAM_POINTS if move is not None else None,
                        open_ridge=round(ridge, 3) if ridge is not None else None,
-                       open_ridge_away=round(af + ridge_shift, 3) if ridge_shift is not None else None,
-                       open_ridge_home=round(hf + ridge_shift, 3) if ridge_shift is not None else None,
+                       open_ridge_away=round(ridge_sides[0], 3) if ridge_sides else None,
+                       open_ridge_home=round(ridge_sides[1], 3) if ridge_sides else None,
                        ridge_prior_games=len(ridge_training), ridge_fitted=ridge_fit is not None and opening is not None,
                        prior_open_calibration_games=len(errors["open_anchored"]),
                        prior_calibration_games=len(errors["ensemble"]))

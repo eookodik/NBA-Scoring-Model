@@ -4,7 +4,7 @@ from collections import defaultdict
 import csv
 from datetime import date, datetime
 import json
-from math import floor, sqrt
+from math import floor, isfinite, sqrt
 from pathlib import Path
 from statistics import mean
 from zoneinfo import ZoneInfo
@@ -13,6 +13,19 @@ from collect import write_csv
 
 ET = ZoneInfo("America/New_York")
 VERSION = "NBA V1.0"
+
+
+def bounded(value, low, high):
+    if not isfinite(value):
+        raise ValueError(f"Non-finite projection input: {value}")
+    return max(low, min(high, value))
+
+
+def bounded_scores(away, home):
+    away, home = bounded(away, 85., 145.), bounded(home, 85., 145.)
+    total = away + home
+    correction = (175. - total) / 2 if total < 175. else (275. - total) / 2 if total > 275. else 0.
+    return away + correction, home + correction
 
 
 def read_csv(path):
@@ -97,9 +110,6 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False, work
     # Scenario inputs are net scoring effects, in points, from documented pregame review.
     home_adjust = number(injury, "home_points_adj") or 0
     away_adjust = number(injury, "away_points_adj") or 0
-    cross_home = (home_off + away_def)/2 + home_shift + home_adjust + home_fatigue - .6 * home_b2b
-    cross_away = (away_off + home_def)/2 - home_shift + away_adjust + away_fatigue - .6 * away_b2b
-
     def box_profile(rows):
         box = [r for r in rows if r["pace"] is not None][-20:]
         settings = (("ortg", league_eff), ("drtg", league_eff), ("pace", league_pace))
@@ -122,29 +132,30 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False, work
         sorted(qualified.items(), key=lambda item: (-item[1][2], item[0])), 1)}
     pace_rank = {team: rank for rank, (team, _) in enumerate(
         sorted(qualified.items(), key=lambda item: (-item[1][3], item[0])), 1)}
-    pace = (home_pace + away_pace)/2 + (
-        (number(injury, "home_pace_adjustment") or 0)
-        + (number(injury, "away_pace_adjustment") or 0)
-    ) / 2
+    pace = (home_pace + away_pace)/2
+    pace_delta = ((number(injury, "home_pace_adjustment") or 0)
+                  + (number(injury, "away_pace_adjustment") or 0)) / 2
     away_defense_impact = number(injury, "away_defense_collapse_points")
     if away_defense_impact is None:
         away_defense_impact = (number(injury, "away_defense_adj_per100") or 0) * pace / 100
     home_defense_impact = number(injury, "home_defense_collapse_points")
     if home_defense_impact is None:
         home_defense_impact = (number(injury, "home_defense_adj_per100") or 0) * pace / 100
-    home_adjust += away_defense_impact
-    away_adjust += home_defense_impact
-    cross_home += away_defense_impact
-    cross_away += home_defense_impact
+    home_eff = league_eff + .75 * (home_o - league_eff + away_d - league_eff)
+    away_eff = league_eff + .75 * (away_o - league_eff + home_d - league_eff)
+    home_adjust = bounded(home_adjust + away_defense_impact + pace_delta * home_eff / 100, -12., 12.)
+    away_adjust = bounded(away_adjust + home_defense_impact + pace_delta * away_eff / 100, -12., 12.)
+    cross_home = (home_off + away_def)/2 + home_shift + home_adjust + home_fatigue - .6 * home_b2b
+    cross_away = (away_off + home_def)/2 - home_shift + away_adjust + away_fatigue - .6 * away_b2b
+    cross_away, cross_home = bounded_scores(cross_away, cross_home)
     if min(home_n, away_n) >= 5:
-        home_eff = league_eff + .75 * (home_o - league_eff + away_d - league_eff)
-        away_eff = league_eff + .75 * (away_o - league_eff + home_d - league_eff)
         home = pace*home_eff/100 + home_shift + home_adjust + home_fatigue - .6*home_b2b + league_ot/2
         away = pace*away_eff/100 - home_shift + away_adjust + away_fatigue - .6*away_b2b + league_ot/2
         variant = "Pace × efficiency"
     else:
         home, away = cross_home, cross_away
         variant = "Score fallback"
+    away, home = bounded_scores(away, home)
     baseline_sides = dict(baseline_away=cross_away, baseline_home=cross_home) if include_baseline_sides else {}
     return dict(**baseline_sides, version=VERSION, input_cutoff_et=f"{tip.date()} 00:00 ET", variant=variant,
                 prior_away_games=len(away_history), prior_home_games=len(home_history),

@@ -37,6 +37,25 @@ class InjuryTests(unittest.TestCase):
         self.assertEqual(stats["players"]["8"]["pts36"], 14)
         self.assertEqual(stats["players"]["8"]["drtg"], 113.5)
 
+    def test_season_totals_and_missing_units_do_not_become_per_game_rates(self):
+        payload = {"athletes": [
+            {"athlete": {"id": "1"}, "stats": [
+                {"name": "totalPoints", "value": 1800}, {"name": "totalMinutes", "value": 2400},
+                {"name": "gamesPlayed", "value": 80}, {"name": "defensiveRating", "value": 500}]},
+            {"athlete": {"id": "2"}, "stats": [
+                {"name": "points", "value": 1500}, {"name": "minutes", "value": 1800},
+                {"name": "gamesPlayed", "value": 60}, {"name": "defensiveRating", "value": 80}]},
+            {"athlete": {"id": "3"}, "stats": [
+                {"name": "avgPoints", "value": 60}, {"name": "avgMinutes", "value": 20}]},
+            {"athlete": {"id": "4"}, "stats": [
+                {"name": "totalPoints", "value": 1600}, {"name": "avgMinutes", "value": 30}]},
+        ]}
+        players = parse_team_statistics(payload)["players"]
+        self.assertEqual((players["1"]["pts36"], players["1"]["mpg"], players["1"]["drtg"]), (27, 30, 126))
+        self.assertEqual((players["2"]["pts36"], players["2"]["mpg"], players["2"]["drtg"]), (30, 30, 98))
+        self.assertEqual(players["3"]["pts36"], 42)
+        self.assertEqual(players["4"]["pts36"], 14)
+
     def test_summary_injuries_fallback_when_league_feed_unavailable(self):
         now = datetime.now(timezone.utc)
         tip = now + timedelta(hours=2)
