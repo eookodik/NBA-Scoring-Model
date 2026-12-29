@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 from model import ET, instant, number
 
-TOP_RATINGS = {"PLAY", "STRONG LEAN"}
+TOP_RATINGS = {"TOP PRIORITY", "PLAY", "STRONG LEAN"}
 
 TEAM_NAMES = dict(
     ATL="Hawks", BOS="Celtics", BKN="Nets", CHA="Hornets", CHI="Bulls", CLE="Cavaliers",
@@ -86,16 +86,15 @@ def fanduel_totals(games, day, *, now=None, events=None, opening_quotes=None):
     return totals
 
 
-def rating(primary, blend, guardrail, *, under=False):
-    if primary is None or blend is None or guardrail != "PASS":
+def rating(primary, blend, guardrail, *, edge, under=False):
+    if primary is None or blend is None or edge is None or guardrail != "PASS":
         return "PASS"
     if primary >= .55 and blend >= .52:
-        if (under and min(primary, blend) >= .60) or (not under and primary >= .63):
-            return "PLAY"
-        if primary >= .57:
+        if primary >= .63 and edge >= 5:
+            return "TOP PRIORITY"
+        if primary >= .57 and edge >= 3:
             return "STRONG LEAN"
-        return "LEAN"
-    return "LEAN" if under and primary >= .50 and blend >= .52 else "PASS"
+    return "PASS"
 
 
 def injury_summary(row):
@@ -215,18 +214,20 @@ def write_slate(path, rows, day, *, generated=None, history=None):
              f"{stage} · Updated {now.astimezone(ET):%Y-%m-%d %I:%M %p} ET", "",
              "## PLAY vs. PASS Performance Scorecard", "",
              "| Decision | W–L | Win % |", "|---|---:|---:|"]
-    for label, decision in (("Active Plays", "PLAY"), ("Passed Games", "PASS")):
-        settled = [r for r in history or [] if r["decision"] == decision and r["market"] == "Over"]
+    for label, decision in (("PLAY decisions", "PLAY"), ("PASS decisions", "PASS")):
+        settled = [r for r in history or [] if r["decision"] == decision]
         wins = sum(r.get("result") == "WIN" for r in settled)
         losses = sum(r.get("result") == "LOSS" for r in settled)
         pct = f"{wins / (wins + losses):.1%}" if wins + losses else "—"
         lines.append(f"| {label} | {wins}–{losses} | {pct} |")
-    lines.extend(["", "Scorecard grades Over decisions at the recorded alternate; pushes and pending games are excluded. "
-                  "Unders are paper-only. Missing alternate prices are not assumed.", ""])
+    lines.extend(["", "Scorecard includes both markets at recorded alternates; pushes and pending games are excluded. "
+                  "Historical LEAN ratings count as PASS and historical Under ratings were paper-only; "
+                  "missing historical PASS decisions are not inferred. "
+                  "Win % is the Four Factors probability; Market Blend is a separate screen.", ""])
     for side in ("Over", "Under"):
         lines.extend([f"## Table {1 if side == 'Over' else 2}: {side} Totals", "",
-                      "| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Win % | Decision | Reason |",
-                      "|---|---|---:|---:|---:|---|---:|---:|---|---|"])
+                      "| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |",
+                      "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---|"])
         for record in (r for r in records if r["market"] == side):
             target, price = record["buy_down_line"], record["odds"]
             target = float(target) if target not in ("", None) else None
@@ -237,10 +238,14 @@ def write_slate(path, rows, day, *, generated=None, history=None):
             chance = record.get("win_probability")
             chance = float(chance) if chance not in ("", None) else None
             pct = f"{chance:.1%}" if chance is not None else "—"
+            blend = record.get("market_blend_probability")
+            blend_pct = f"{float(blend):.1%}" if blend not in ("", None) else "—"
+            ff = record.get("four_factors_probability")
+            ff_pct = f"{float(ff):.1%}" if ff not in ("", None) else pct
             tip = instant(record["start_et"]).strftime("%I:%M %p").lstrip("0")
             reason = record["reason"].replace("|", "/").replace("\n", " ")
             lines.append(f'| {tip} | {record["matchup"]} | {float(record["away_proj"]):.1f} | '
                          f'{float(record["home_proj"]):.1f} | {float(record["total_proj"]):.1f} | {pick} | '
-                         f'{edge} | {pct} | {record["decision"]} | {reason} |')
+                         f'{edge} | {ff_pct} | {blend_pct} | {pct} | {record["decision"]} | {reason} |')
         lines.append("")
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")

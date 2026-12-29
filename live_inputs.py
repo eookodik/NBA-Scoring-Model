@@ -220,6 +220,7 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
                 continue
             minutes = rates[pid][1]
             if minutes < 24:
+                notes.append(f"{side} {label}: {item['status']}, {minutes:.1f} MPG")
                 continue
             missing = entries.get(pid)
             usable = [p for p in candidates if capacity[p] > 0 and len(entries[p]) >= 8 and entries[p][7] > 0]
@@ -258,6 +259,23 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
                 **replacement_fields)
 
 
+def validate_injuries(payload):
+    if not isinstance(payload, dict) or not isinstance(payload.get("injuries"), list):
+        raise ValueError("ESPN injuries array missing")
+    for group in payload["injuries"]:
+        if not isinstance(group, dict) or not isinstance(group.get("team"), dict) or not group["team"].get("id"):
+            raise ValueError("ESPN injury group missing team ID")
+        if not isinstance(group.get("injuries"), list):
+            raise ValueError("ESPN team injuries array missing")
+        for item in group["injuries"]:
+            if (not isinstance(item, dict) or not isinstance(item.get("athlete"), dict)
+                    or not item["athlete"].get("id") or not isinstance(item.get("status"), str)):
+                raise ValueError("ESPN injury entry missing athlete ID or status")
+            if item.get("date"):
+                instant(item["date"])
+    return payload
+
+
 def exact_dk_alt(payload, target, capture, game_id):
     if target is None:
         return None
@@ -292,12 +310,10 @@ def load_live_inputs(games, cache, today):
     rates, recent, replacement_totals = player_rates(games, cache, today, now, replacements=True)
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            injuries = fetch("injuries", Path(tmp) / "injuries.json")
-        if not isinstance(injuries.get("injuries"), list):
-            raise ValueError("injuries array missing")
+            injuries = validate_injuries(fetch("injuries", Path(tmp) / "injuries.json"))
     except (OSError, ValueError, TypeError, AttributeError) as err:
         print(f"ESPN injury feed unavailable: {type(err).__name__}: {err}", file=sys.stderr)
-        injuries = {}
+        injuries = None
 
     def refresh(item):
         order, game = item
@@ -317,8 +333,17 @@ def load_live_inputs(games, cache, today):
             game.update({key: value for key, value in market.items() if value is not None})
             current = number(game, "dk_pregame_current")
             alt = exact_dk_alt(data, current - 3 if current is not None else None, capture, key)
-            injury = injury_override(injuries, comp, rates, recent, capture, key, order,
-                                     replacement_totals, source=f"{API}/injuries")
+            feed = injuries
+            source = f"{API}/injuries"
+            if feed is None:
+                try:
+                    feed = validate_injuries(data)
+                    source = f"{API}/summary?event={key}"
+                except ValueError as err:
+                    print(f"ESPN summary injuries unavailable for {key}: {err}", file=sys.stderr)
+                    return key, {}, alt
+            injury = injury_override(feed, comp, rates, recent, capture, key, order,
+                                     replacement_totals, source=source)
             game["injury_auto_status"] = injury.pop("injury_auto_status")
             return key, injury, alt
         except (OSError, KeyError, TypeError, ValueError, IndexError) as err:

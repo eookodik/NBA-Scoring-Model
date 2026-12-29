@@ -19,7 +19,9 @@
     "reason": "Injuries Unavailable",
     "result": "",
     "away_score": "",
-    "home_score": ""
+    "home_score": "",
+    "four_factors_probability": 0.47662352359092974,
+    "market_blend_probability": null
   },
   {
     "game_id": "401910207",
@@ -37,11 +39,13 @@
     "win_probability": 0.6258284777136293,
     "decision": "PASS",
     "tier": "PLAY",
-    "block_code": "",
-    "reason": "Paper-only under",
+    "block_code": "INJURIES_UNAVAILABLE",
+    "reason": "Injury review unavailable; legacy snapshot",
     "result": "",
     "away_score": "",
-    "home_score": ""
+    "home_score": "",
+    "four_factors_probability": 0.6258284777136293,
+    "market_blend_probability": null
   },
   {
     "game_id": "401910208",
@@ -63,7 +67,9 @@
     "reason": "Injuries Unavailable",
     "result": "",
     "away_score": "",
-    "home_score": ""
+    "home_score": "",
+    "four_factors_probability": 0.4592501112045033,
+    "market_blend_probability": null
   },
   {
     "game_id": "401910208",
@@ -81,11 +87,13 @@
     "win_probability": 0.6422645119455987,
     "decision": "PASS",
     "tier": "PLAY",
-    "block_code": "",
-    "reason": "Paper-only under",
+    "block_code": "INJURIES_UNAVAILABLE",
+    "reason": "Injury review unavailable; legacy snapshot",
     "result": "",
     "away_score": "",
-    "home_score": ""
+    "home_score": "",
+    "four_factors_probability": 0.6422645119455987,
+    "market_blend_probability": null
   },
   {
     "game_id": "401910209",
@@ -107,7 +115,9 @@
     "reason": "Injuries Unavailable",
     "result": "",
     "away_score": "",
-    "home_score": ""
+    "home_score": "",
+    "four_factors_probability": 0.5679209902509018,
+    "market_blend_probability": null
   },
   {
     "game_id": "401910209",
@@ -125,11 +135,13 @@
     "win_probability": 0.5362980559833557,
     "decision": "PASS",
     "tier": "PASS",
-    "block_code": "GUARDRAIL",
-    "reason": "Paper-only under",
+    "block_code": "INJURIES_UNAVAILABLE",
+    "reason": "Injury review unavailable; legacy snapshot",
     "result": "",
     "away_score": "",
-    "home_score": ""
+    "home_score": "",
+    "four_factors_probability": 0.5362980559833557,
+    "market_blend_probability": null
   },
   {
     "game_id": "401910210",
@@ -151,7 +163,9 @@
     "reason": "Injuries Unavailable",
     "result": "",
     "away_score": "",
-    "home_score": ""
+    "home_score": "",
+    "four_factors_probability": 0.44606966779596224,
+    "market_blend_probability": null
   },
   {
     "game_id": "401910210",
@@ -169,10 +183,12 @@
     "win_probability": 0.6546085870133044,
     "decision": "PASS",
     "tier": "STRONG LEAN",
-    "block_code": "",
-    "reason": "Paper-only under",
+    "block_code": "INJURIES_UNAVAILABLE",
+    "reason": "Injury review unavailable; legacy snapshot",
     "result": "",
     "away_score": "",
-    "home_score": ""
+    "home_score": "",
+    "four_factors_probability": 0.6546085870133044,
+    "market_blend_probability": null
   }
 ]

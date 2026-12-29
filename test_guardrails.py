@@ -13,6 +13,28 @@ from slate_report import suggested_parlays, top_picks
 
 
 class InjuryTests(unittest.TestCase):
+    def test_summary_injuries_fallback_when_league_feed_unavailable(self):
+        now = datetime.now(timezone.utc)
+        tip = now + timedelta(hours=2)
+        day = tip.astimezone(__import__("model").ET).date()
+        games = [dict(game_id="1", tip_utc=tip.isoformat(), home_points="", home="AAA", away="BBB")]
+        comp = {"id": "1", "status": {"type": {"name": "STATUS_SCHEDULED"}},
+                "competitors": [{"homeAway": "home", "team": {"id": "1", "abbreviation": "AAA"}},
+                                {"homeAway": "away", "team": {"id": "2", "abbreviation": "BBB"}}]}
+        summary = {"header": {"competitions": [comp]}, "injuries": [
+            {"team": {"id": "1"}, "injuries": [
+                {"athlete": {"id": "q", "displayName": "Starter"}, "status": "Questionable"}]}]}
+
+        def fake_fetch(endpoint, path):
+            return {"injuries": [{"team": {"id": "1"}}]} if endpoint == "injuries" else summary
+
+        with patch("live_inputs.fetch", side_effect=fake_fetch), \
+             patch("live_inputs.player_rates", return_value=({"q": (20, 30, 10)}, {}, {})):
+            slate, _, _ = load_live_inputs(games, Path("."), day)
+        self.assertIn("Starter: Questionable", slate["1"]["injury_source"])
+        self.assertIn("/summary?event=1", slate["1"]["injury_source"])
+        self.assertEqual(games[0]["injury_auto_status"], "ESPN_REVIEWED")
+
     def test_live_structured_feed_is_reused_and_questionable_is_flagged(self):
         now = datetime.now(timezone.utc)
         tip = now + timedelta(hours=2)

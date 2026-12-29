@@ -157,7 +157,7 @@ class ContextTests(unittest.TestCase):
             text = path.read_text()
             self.assertIn("## Table 1: Over Totals", text)
             self.assertIn("## Table 2: Under Totals", text)
-            self.assertIn("| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Win % | Decision | Reason |", text)
+            self.assertIn("| Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |", text)
 
     def test_net_replacement_enters_forecast(self):
         games, boxes = read_csv("ppp_games.csv"), read_csv("ppp_boxes.csv")
