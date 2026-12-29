@@ -440,7 +440,8 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                 row["dk_log_open"], row["dk_current_or_close"], row["dk_log_buy_down"],
                 four, af, hf, base["pace"], base["away_top_offense"], base["home_top_offense"])
             if game.get("auto_pregame") and game.get("injury_auto_status") != "ESPN_REVIEWED":
-                dk_guard, dk_code, dk_buy_low = "UNAVAILABLE", "INJURIES_UNAVAILABLE", False
+                dk_guard, dk_code, dk_buy_low = ("UNAVAILABLE",
+                    "INJURY_RATES_INCOMPLETE" if game.get("injury_auto_status") == "INCOMPLETE" else "INJURIES_UNAVAILABLE", False)
             if fallback:
                 dk_guard, dk_code, dk_buy_low = "UNAVAILABLE", "INSUFFICIENT_BOXES", False
             if blowout_block(row["home_spread"], override):
@@ -453,13 +454,25 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                 fd - 3 if fd is not None else None, four, af, hf, base["pace"],
                 base["away_top_offense"], base["home_top_offense"])
             if game.get("auto_pregame") and game.get("injury_auto_status") != "ESPN_REVIEWED":
-                fd_guard, fd_code, fd_buy_low = "UNAVAILABLE", "INJURIES_UNAVAILABLE", False
+                fd_guard, fd_code, fd_buy_low = ("UNAVAILABLE",
+                    "INJURY_RATES_INCOMPLETE" if game.get("injury_auto_status") == "INCOMPLETE" else "INJURIES_UNAVAILABLE", False)
             if fallback:
                 fd_guard, fd_code, fd_buy_low = "UNAVAILABLE", "INSUFFICIENT_BOXES", False
             if blowout_block(row["home_spread"], override):
                 fd_guard, fd_code, fd_buy_low = "BLOCKED", "BLOCKED_BLOWOUT_PACE", False
             row.update(fd_over_guardrail_status=fd_guard, fd_over_block_code=fd_code,
                        fd_buy_low_over=fd_buy_low)
+            if game.get("auto_pregame") and game.get("injury_auto_status") != "ESPN_REVIEWED":
+                row["under_guardrail_status"] = "UNAVAILABLE"
+                row["fd_under_block_code"] = ("INJURY_RATES_INCOMPLETE" if game.get("injury_auto_status") == "INCOMPLETE"
+                                               else "INJURIES_UNAVAILABLE")
+            elif fallback:
+                row["under_guardrail_status"] = "UNAVAILABLE"
+                row["fd_under_block_code"] = "INSUFFICIENT_BOXES"
+            else:
+                row["fd_under_block_code"] = ("UNDER_GUARDRAIL" if row["under_guardrail_status"] == "BLOCKED"
+                                               else "MARKET_UNAVAILABLE" if row["under_guardrail_status"] == "UNAVAILABLE"
+                                               else "")
             row["pace_matchup_boost"] = pace_boost
             for field in ("fd_tracked_open", "fd_tracked_open_over_price", "fd_tracked_open_under_price", "fd_tracked_open_source"):
                 row[field] = game.get(field)
@@ -475,8 +488,9 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                 cdf = probability if side == "over" else under_probability
                 primary = cdf(four, target, errors["four_factors"], spread_scale=WIDE_SPREAD)
                 blend = cdf(row["market_blend_total"], target, errors["open_anchored"])
+                edge = (min(four, simple) - target if side == "over" else target - max(four, simple)) if target is not None else None
                 row.update({f"fd_{side}_target": target, f"fd_{side}_probability": primary, f"fd_{side}_blend": blend,
-                            f"fd_{side}_rating": rating(primary, blend, row[guard], under=side == "under")})
+                            f"fd_{side}_rating": rating(primary, blend, row[guard], edge=edge, under=side == "under")})
             qualifies = select(row["ff_over_buy_down"], row["market_blend_over_buy_down"],
                                row["guardrail_status"], OVER_SCREEN, BLEND_SCREEN)
             row.update(comparison_fields(row, qualifies))

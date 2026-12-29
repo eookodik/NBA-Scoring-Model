@@ -1,9 +1,64 @@
-game_id,date,start_et,matchup,market,main_line,buy_down_line,away_proj,home_proj,total_proj,edge,odds,win_probability,decision,tier,block_code,reason,result,away_score,home_score
-401910207,2026-12-28,2026-12-28T19:30-05:00,Pelicans @ Raptors,Over,,,108.571,112.137,220.708,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
-401910207,2026-12-28,2026-12-28T19:30-05:00,Pelicans @ Raptors,Under,,,108.571,112.137,220.708,,,,PASS,PASS,,Paper-only under,,,
-401910208,2026-12-28,2026-12-28T20:00-05:00,Cavaliers @ Celtics,Over,,,104.244,115.95,220.194,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
-401910208,2026-12-28,2026-12-28T20:00-05:00,Cavaliers @ Celtics,Under,,,104.244,115.95,220.194,,,,PASS,PASS,,Paper-only under,,,
-401910209,2026-12-28,2026-12-28T21:00-05:00,Warriors @ Suns,Over,,,107.468,114.497,221.965,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
-401910209,2026-12-28,2026-12-28T21:00-05:00,Warriors @ Suns,Under,,,107.468,114.497,221.965,,,,PASS,PASS,,Paper-only under,,,
-401910210,2026-12-28,2026-12-28T22:30-05:00,Timberwolves @ Nuggets,Over,,,111.113,113.834,224.947,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
-401910210,2026-12-28,2026-12-28T22:30-05:00,Timberwolves @ Nuggets,Under,,,111.113,113.834,224.947,,,,PASS,PASS,,Paper-only under,,,
+game_id,date,start_et,matchup,market,main_line,buy_down_line,away_proj,home_proj,total_proj,edge,odds,four_factors_probability,market_blend_probability,win_probability,decision,tier,block_code,reason,result,away_score,home_score
+401910090,2026-12-12,2026-12-12T17:00:00-05:00,Bucks @ Grizzlies,Under,,228.5,,,,,,,,,PLAY,PLAY,,Historical published rating; Under was paper-only,LOSS,103,136
+401910092,2026-12-12,2026-12-12T19:30:00-05:00,Magic @ 76ers,Under,,217.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,LOSS,118,100
+401910093,2026-12-12,2026-12-12T20:00:00-05:00,Warriors @ Cavaliers,Under,,235.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,116,106
+401910094,2026-12-12,2026-12-12T20:30:00-05:00,Knicks @ Heat,Under,,226.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,WIN,98,104
+401910097,2026-12-12,2026-12-12T22:00:00-05:00,Hawks @ Trail Blazers,Under,,229.5,,,,,,,,,PLAY,PLAY,,Historical published rating; Under was paper-only,LOSS,121,114
+401910099,2026-12-13,2026-12-13T15:30:00-05:00,Raptors @ Thunder,Under,,224.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,LOSS,110,116
+401910102,2026-12-13,2026-12-13T19:00:00-05:00,Clippers @ Spurs,Under,,223.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,106,111
+401910105,2026-12-14,2026-12-14T19:00:00-05:00,Nets @ Pistons,Under,,215.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,108,106
+401910104,2026-12-14,2026-12-14T19:00:00-05:00,Raptors @ Hornets,Over,,207.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating,WIN,99,110
+401910107,2026-12-14,2026-12-14T19:30:00-05:00,Wizards @ Celtics,Under,,215.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,LOSS,103,134
+401910108,2026-12-14,2026-12-14T20:00:00-05:00,Heat @ Bulls,Under,,236.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,LOSS,125,120
+401910110,2026-12-14,2026-12-14T20:00:00-05:00,Warriors @ Grizzlies,Under,,227.5,,,,,,,,,PLAY,PLAY,,Historical published rating; Under was paper-only,LOSS,129,135
+401910114,2026-12-14,2026-12-14T22:00:00-05:00,Pelicans @ Lakers,Under,,228.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,103,111
+401910121,2026-12-16,2026-12-16T19:00:00-05:00,Cavaliers @ Magic,Over,,216.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating,WIN,130,112
+401910117,2026-12-16,2026-12-16T19:00:00-05:00,Wizards @ Celtics,Over,,213.5,,,,,,,,,PASS,LEAN,,Historical published rating,WIN,114,119
+401910122,2026-12-16,2026-12-16T19:30:00-05:00,Mavericks @ Nets,Under,,227.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,LOSS,124,118
+401910123,2026-12-16,2026-12-16T19:30:00-05:00,Spurs @ Raptors,Under,,221.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,WIN,106,93
+401910127,2026-12-16,2026-12-16T20:00:00-05:00,Kings @ Thunder,Under,,227.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,102,113
+401910129,2026-12-16,2026-12-16T21:30:00-05:00,Lakers @ Timberwolves,Over,,220.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating,WIN,121,118
+401910129,2026-12-16,2026-12-16T21:30:00-05:00,Lakers @ Timberwolves,Under,,226.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,LOSS,121,118
+401910138,2026-12-18,2026-12-18T19:30:00-05:00,Cavaliers @ Pistons,Over,,219.5,,,,,,,,,PASS,LEAN,,Historical published rating,WIN,109,118
+401910138,2026-12-18,2026-12-18T19:30:00-05:00,Cavaliers @ Pistons,Under,,225.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,LOSS,109,118
+401910144,2026-12-18,2026-12-18T20:00:00-05:00,Bulls @ Spurs,Under,,226.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,111,107
+401910142,2026-12-18,2026-12-18T20:00:00-05:00,Lakers @ Timberwolves,Over,,222.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating,WIN,131,116
+401910140,2026-12-18,2026-12-18T20:00:00-05:00,Rockets @ Grizzlies,Over,,220.5,,,,,,,,,PASS,LEAN,,Historical published rating,WIN,131,104
+401910141,2026-12-18,2026-12-18T20:00:00-05:00,Suns @ Bucks,Under,,229.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,LOSS,119,113
+401910145,2026-12-19,2026-12-19T18:00:00-05:00,Trail Blazers @ Hornets,Over,,209.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating,WIN,119,108
+401910147,2026-12-19,2026-12-19T20:00:00-05:00,Bulls @ Mavericks,Under,,230.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,LOSS,107,128
+401910149,2026-12-20,2026-12-20T15:00:00-05:00,Wizards @ Nets,Under,,226.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,102,105
+401910152,2026-12-20,2026-12-20T18:00:00-05:00,Jazz @ Cavaliers,Under,,241.5,,,,,,,,,PLAY,PLAY,,Historical published rating; Under was paper-only,WIN,115,119
+401910153,2026-12-20,2026-12-20T18:00:00-05:00,Kings @ Heat,Under,,236.5,,,,,,,,,PLAY,PLAY,,Historical published rating; Under was paper-only,WIN,107,119
+401910155,2026-12-20,2026-12-20T19:00:00-05:00,Spurs @ Pelicans,Under,,229.5,,,,,,,,,PLAY,PLAY,,Historical published rating; Under was paper-only,WIN,109,96
+401910156,2026-12-20,2026-12-20T20:00:00-05:00,Pistons @ Celtics,Over,,210.5,,,,,,,,,PLAY,PLAY,,Historical published rating,WIN,115,118
+401910158,2026-12-20,2026-12-20T22:00:00-05:00,Pacers @ Clippers,Under,,227.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,LOSS,132,124
+401910161,2026-12-21,2026-12-21T19:00:00-05:00,Kings @ Magic,Under,,220.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,LOSS,103,136
+401910160,2026-12-21,2026-12-21T19:00:00-05:00,Knicks @ Cavaliers,Over,,215.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating,LOSS,100,107
+401910162,2026-12-21,2026-12-21T19:30:00-05:00,Trail Blazers @ Nets,Under,,223.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,95,112
+401910166,2026-12-21,2026-12-21T20:00:00-05:00,Bucks @ Spurs,Under,,226.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,103,118
+401910165,2026-12-21,2026-12-21T20:00:00-05:00,Grizzlies @ Pelicans,Under,,231.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,102,90
+401910170,2026-12-22,2026-12-22T20:00:00-05:00,Pistons @ Thunder,Over,,215.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating,WIN,127,117
+401910174,2026-12-23,2026-12-23T19:00:00-05:00,Cavaliers @ Wizards,Under,,227.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,LOSS,125,112
+401910173,2026-12-23,2026-12-23T19:00:00-05:00,Hornets @ Magic,Over,,205.5,,,,,,,,,PLAY,PLAY,,Historical published rating,WIN,129,114
+401910177,2026-12-23,2026-12-23T19:30:00-05:00,Bulls @ Heat,Under,,240.5,,,,,,,,,PLAY,PLAY,,Historical published rating; Under was paper-only,LOSS,143,110
+401910178,2026-12-23,2026-12-23T19:30:00-05:00,Jazz @ Knicks,Over,,220.5,,,,,,,,,PASS,LEAN,,Historical published rating,WIN,127,114
+401910179,2026-12-23,2026-12-23T19:30:00-05:00,Rockets @ 76ers,Under,,228.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,124,97
+401910181,2026-12-23,2026-12-23T20:00:00-05:00,Timberwolves @ Bucks,Under,,230.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,WIN,104,96
+401910183,2026-12-23,2026-12-23T21:00:00-05:00,Pacers @ Suns,Under,,227.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,WIN,111,82
+401910184,2026-12-23,2026-12-23T22:00:00-05:00,Nuggets @ Lakers,Under,,237.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,LOSS,132,110
+401909098,2026-12-25,2026-12-25T14:30:00-05:00,Heat @ Celtics,Under,,230.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,WIN,85,131
+401909101,2026-12-25,2026-12-25T22:30:00-05:00,Nuggets @ Warriors,Under,,237.5,,,,,,,,,PLAY,PLAY,,Historical published rating; Under was paper-only,WIN,116,108
+401910199,2026-12-27,2026-12-27T18:00:00-05:00,Bucks @ Magic,Under,,224.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,92,113
+401910198,2026-12-27,2026-12-27T18:00:00-05:00,Nets @ Knicks,Under,,215.5,,,,,,,,,PASS,LEAN,,Historical published rating; Under was paper-only,LOSS,106,115
+401910196,2026-12-27,2026-12-27T18:00:00-05:00,Wizards @ Cavaliers,Under,,231.5,,,,,,,,,PLAY,PLAY,,Historical published rating; Under was paper-only,WIN,104,123
+401910201,2026-12-27,2026-12-27T19:00:00-05:00,Trail Blazers @ Pistons,Under,,221.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating; Under was paper-only,WIN,97,104
+401910206,2026-12-27,2026-12-27T21:00:00-05:00,Grizzlies @ Lakers,Over,,218.5,,,,,,,,,PLAY,STRONG LEAN,,Historical published rating,LOSS,98,110
+401910207,2026-12-28,2026-12-28T19:30-05:00,Pelicans @ Raptors,Over,,,108.571,112.137,220.708,,,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
+401910207,2026-12-28,2026-12-28T19:30-05:00,Pelicans @ Raptors,Under,,,108.571,112.137,220.708,,,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable,,,
+401910208,2026-12-28,2026-12-28T20:00-05:00,Cavaliers @ Celtics,Over,,,104.244,115.95,220.194,,,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable; away B2B fatigue,,,
+401910208,2026-12-28,2026-12-28T20:00-05:00,Cavaliers @ Celtics,Under,,,104.244,115.95,220.194,,,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable; away B2B fatigue,,,
+401910209,2026-12-28,2026-12-28T21:00-05:00,Warriors @ Suns,Over,,,107.468,114.497,221.965,,,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable; away B2B fatigue,,,
+401910209,2026-12-28,2026-12-28T21:00-05:00,Warriors @ Suns,Under,,,107.468,114.497,221.965,,,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable; away B2B fatigue,,,
+401910210,2026-12-28,2026-12-28T22:30-05:00,Timberwolves @ Nuggets,Over,,,111.113,113.834,224.947,,,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable; away and home B2B fatigue; pace/defense boost +2.0,,,
+401910210,2026-12-28,2026-12-28T22:30-05:00,Timberwolves @ Nuggets,Under,,,111.113,113.834,224.947,,,,,,PASS,PASS,INJURIES_UNAVAILABLE,Injuries Unavailable; away and home B2B fatigue; pace/defense boost +2.0,,,
