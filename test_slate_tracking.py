@@ -7,7 +7,7 @@ import unittest
 from zoneinfo import ZoneInfo
 
 from ppp import over_guardrail
-from slate_tracking import update
+from slate_tracking import compact_reason, update
 from slate_report import write_slate
 
 ET = ZoneInfo("America/New_York")
@@ -82,7 +82,7 @@ class SlateTrackingTests(unittest.TestCase):
         under = next(r for r in decisions([row], date(2026, 12, 10)) if r["market"] == "Under")
         self.assertEqual((under["tier"], under["decision"]), ("TOP PRIORITY", "PLAY"))
         self.assertEqual((under["four_factors_probability"], under["market_blend_probability"]), (.64, .54))
-        self.assertIn("edge +7.0 pts", under["reason"])
+        self.assertIn("+7.0 edge", under["reason"])
         self.assertEqual(rating(.64, .54, "BLOCKED", edge=5, under=True), "PASS")
         self.assertEqual(rating(.64, .54, "PASS", edge=4.99, under=True), "STRONG LEAN")
         self.assertEqual(rating(.64, .54, "PASS", edge=2.99, under=True), "PASS")
@@ -99,6 +99,18 @@ class SlateTrackingTests(unittest.TestCase):
             self.assertEqual(len(history), 2)
             self.assertEqual({(r["market"], r["decision"], r["result"]) for r in history},
                              {("Over", "PASS", "LOSS"), ("Under", "PLAY", "WIN")})
+
+    def test_compact_reason_names_rotation_and_counts_bench(self):
+        source = ("Injury Rates Incomplete; home Scottie Barnes: Out, 35.0 MPG, PTS/36 28.9, estimated DRtg 110.8; "
+                  "home Trayce Jackson-Davis: Out, 8.7 MPG; edge -12.5 pts; home B2B fatigue")
+        reason = compact_reason({"reason": source, "home": "TOR", "away": "NOP", "edge": -12.5})
+        self.assertIn("OUT: Scottie Barnes (+1 bench)", reason)
+        self.assertIn("-12.5 edge", reason)
+        self.assertIn("B2B fatigue: Home", reason)
+        self.assertNotIn("PTS/36", reason)
+        self.assertNotIn("DRtg", reason)
+        self.assertNotIn("Injury Rates Incomplete", reason)
+        self.assertLessEqual(len(reason), 176)
 
 
 if __name__ == "__main__":

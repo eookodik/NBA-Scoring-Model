@@ -33,12 +33,12 @@ class ReplacementTests(unittest.TestCase):
         result = self.calculate()
         self.assertAlmostEqual(result["home_injury_gross"], -20)
         self.assertAlmostEqual(result["home_replacement_offset"], 20)
-        self.assertAlmostEqual(result["home_defense_adj_per100"], 2.5)
+        self.assertAlmostEqual(result["home_defense_adj_per100"], 1.5)
         self.assertEqual(result["home_creator_status"], "Out")
         self.assertEqual(result["injury_auto_status"], "ESPN_REVIEWED")
         self.assertLess(self.calculate(defensive_points=90)["home_defense_adj_per100"], 0)
         self.payload["injuries"][0]["injuries"][0]["status"] = "Doubtful"
-        self.assertEqual(self.calculate()["home_defense_adj_per100"], 2.5)
+        self.assertEqual(self.calculate()["home_defense_adj_per100"], 1.5)
 
     def test_incomplete_or_unavailable_rotation_does_not_infer_offset(self):
         self.assertEqual(self.calculate(count=1)["home_replacement_status"], "Unavailable")
@@ -50,6 +50,30 @@ class ReplacementTests(unittest.TestCase):
         result = self.calculate()
         self.assertEqual(float(result["home_points_adj"]), 0)
         self.assertEqual(result["home_defense_adj_per100"], 0)
+
+    def test_live_player_stats_drive_two_way_and_pace_adjustments(self):
+        payload = {"injuries": [{"team": {"id": "1"}, "injuries": [
+            {"athlete": {"id": "starter", "displayName": "Starter"}, "status": "Out"}]}]}
+        rates = {"starter": (30, 30, 0), "r1": (10, 20, 0), "r2": (10, 20, 0)}
+        history = {"AAA": [({"starter", "r1", "r2"}, set())]}
+        stats = {"1": {"drtg": 110, "pace": 100, "players": {
+            "starter": dict(pts36=36, mpg=30, drtg=105, rebounds=5, stocks=2, usage=25, pace=100),
+            "r1": dict(pts36=18, mpg=20, drtg=125, rebounds=4, stocks=1, usage=10, pace=104),
+            "r2": dict(pts36=18, mpg=20, drtg=125, rebounds=4, stocks=1, usage=10, pace=104),
+        }}}
+        result = injury_override(payload, self.comp, rates, history, self.capture, "1", 1,
+                                 team_statistics=stats)
+        self.assertEqual(result["injury_auto_status"], "ESPN_REVIEWED")
+        self.assertAlmostEqual(float(result["home_points_adj"]), -7.5)
+        self.assertAlmostEqual(result["home_defense_collapse_points"], 1.5)
+        self.assertAlmostEqual(result["home_pace_adjustment"], 2.5)
+        self.assertEqual(result["home_out_players"], [
+            {"name": "Starter", "mpg": 30, "status": "Out"}])
+        history["AAA"] = [(set(), set())]
+        without_cached_roster = injury_override(
+            payload, self.comp, rates, history, self.capture, "1", 1, team_statistics=stats)
+        self.assertEqual(without_cached_roster["home_replacement_status"], "Applied")
+        self.assertAlmostEqual(float(without_cached_roster["home_points_adj"]), -7.5)
 
     def test_player_box_rates_and_cutoff(self):
         with tempfile.TemporaryDirectory() as tmp:

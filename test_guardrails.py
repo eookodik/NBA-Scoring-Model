@@ -6,13 +6,37 @@ from pathlib import Path
 from unittest.mock import patch
 
 from collect import pregame_dk
-from live_inputs import injury_override, load_live_inputs, player_rates
+from live_inputs import injury_override, load_live_inputs, parse_team_statistics, player_rates
 from odds_api import home_spread
 from ppp import market_log
 from slate_report import suggested_parlays, top_picks
 
 
 class InjuryTests(unittest.TestCase):
+    def test_team_stats_normalize_players_and_rookie_defaults(self):
+        payload = {"results": {"stats": {"categories": [
+            {"name": "general", "stats": [
+                {"name": "avgPoints", "value": 112.3},
+                {"name": "defensiveRating", "value": 111.2},
+                {"name": "pace", "value": 101.5},
+            ]},
+        ]}, "athletes": [
+            {"athlete": {"id": "7"}, "stats": [
+                {"name": "avgPoints", "value": 18.0}, {"name": "avgMinutes", "value": 27.0},
+                {"name": "avgRebounds", "value": 5.0}, {"name": "avgSteals", "value": 1.2},
+                {"name": "avgBlocks", "value": 0.4}, {"name": "defensiveRating", "value": 108.0},
+                {"name": "pace", "value": 104.0},
+            ]},
+            {"athlete": {"id": "8"}, "stats": [{"name": "gamesPlayed", "value": 0}]},
+        ]}}
+        stats = parse_team_statistics(payload)
+        self.assertEqual((stats["drtg"], stats["pace"]), (111.2, 101.5))
+        self.assertEqual((stats["players"]["7"]["pts36"], stats["players"]["7"]["mpg"]), (24, 27))
+        self.assertEqual(stats["players"]["7"]["drtg"], 108)
+        self.assertEqual(stats["players"]["7"]["pace"], 104)
+        self.assertEqual(stats["players"]["8"]["pts36"], 14)
+        self.assertEqual(stats["players"]["8"]["drtg"], 113.5)
+
     def test_summary_injuries_fallback_when_league_feed_unavailable(self):
         now = datetime.now(timezone.utc)
         tip = now + timedelta(hours=2)
@@ -47,16 +71,21 @@ class InjuryTests(unittest.TestCase):
             {"athlete": {"id": "q", "displayName": "Starter"}, "status": "Questionable"}]}]}
 
         def fake_fetch(endpoint, path):
-            return feed if endpoint == "injuries" else {"header": {"competitions": [comp]}}
+            if endpoint == "injuries":
+                return feed
+            if endpoint.startswith("teams/"):
+                return {"results": {"stats": {"categories": []}}}
+            return {"header": {"competitions": [comp]}}
 
         with patch("live_inputs.fetch", side_effect=fake_fetch) as fetch, \
              patch("live_inputs.player_rates", return_value=({"q": (20, 30, 10)}, {}, {})):
             slate, _, _ = load_live_inputs(games, Path("."), day)
         self.assertEqual(fetch.call_args_list[0].args[0], "injuries")
+        self.assertIn("teams/1/statistics", [call.args[0] for call in fetch.call_args_list])
         self.assertIn("Starter: Questionable", slate["1"]["injury_source"])
         self.assertIn("/nba/injuries", slate["1"]["injury_source"])
 
-    def test_missing_rotation_rates_reported_incomplete(self):
+    def test_missing_replacement_data_does_not_block_injury_review(self):
         comp = {"competitors": [
             {"homeAway": "home", "team": {"id": "1", "abbreviation": "AAA"}},
             {"homeAway": "away", "team": {"id": "2", "abbreviation": "BBB"}},
@@ -68,7 +97,8 @@ class InjuryTests(unittest.TestCase):
         history = {"AAA": [(set(), set())] * 4 + [({"1", "2", "3", "4", "5"}, set())] * 3}
         result = injury_override(payload, comp, rates, history, datetime.now(timezone.utc), "1", 1)
         self.assertEqual(float(result["home_points_adj"]), 0)
-        self.assertEqual(result["injury_auto_status"], "INCOMPLETE")
+        self.assertEqual(result["injury_auto_status"], "ESPN_REVIEWED")
+        self.assertEqual(result["home_replacement_status"], "Unavailable")
         self.assertIn("replacement rates or minutes unavailable", result["injury_source"])
 
     def test_missing_boxes_do_not_count_as_missed(self):

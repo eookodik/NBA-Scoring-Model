@@ -3,6 +3,7 @@
 import csv
 from datetime import datetime
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -15,6 +16,86 @@ FIELDS = ("game_id", "date", "start_et", "matchup", "market", "main_line",
           "odds", "four_factors_probability", "market_blend_probability", "win_probability",
           "decision", "tier", "block_code", "reason", "result",
           "away_score", "home_score")
+
+
+def compact_reason(row, *, side=None, code=None, edge=None):
+    """Keep Markdown reasons short while preserving the availability and edge signal."""
+    parts = []
+    team_names = {"ATL": "ATL", "BOS": "BOS", "BKN": "BKN", "CHA": "CHA", "CHI": "CHI",
+                  "CLE": "CLE", "DAL": "DAL", "DEN": "DEN", "DET": "DET", "GS": "GS",
+                  "HOU": "HOU", "IND": "IND", "LAC": "LAC", "LAL": "LAL", "MEM": "MEM",
+                  "MIA": "MIA", "MIL": "MIL", "MIN": "MIN", "NO": "NOP", "NY": "NYK",
+                  "OKC": "OKC", "ORL": "ORL", "PHI": "PHI", "PHX": "PHX", "POR": "POR",
+                  "SAC": "SAC", "SA": "SAS", "TOR": "TOR", "UTAH": "UTA", "WSH": "WAS"}
+    for status, field, label in (("Out", "out_players", "OUT"), ("Doubtful", "doubtful_players", "DOUBTFUL")):
+        names, bench = [], 0
+        for team_side in ("away", "home"):
+            players = row.get(f"{team_side}_{field}") or []
+            if isinstance(players, str):
+                try:
+                    players = json.loads(players)
+                except json.JSONDecodeError:
+                    players = []
+            for player in players if isinstance(players, list) else []:
+                if player.get("mpg", 0) >= 22:
+                    names.append(player.get("name", ""))
+                else:
+                    bench += 1
+            bench += row.get(f"{team_side}_bench_{field.removesuffix('_players')}_count", 0) or 0
+        if not names and not bench:
+            source = row.get("reason", "")
+            details = re.findall(
+                rf"(?:away|home) ([^;:]+): {status}, (\d+(?:\.\d+)?) MPG", source)
+            names.extend(name for name, mpg in details if float(mpg) >= 22)
+            bench += sum(float(mpg) < 22 for _, mpg in details)
+        if names or bench:
+            shown = names[:3]
+            remaining = len(names) - len(shown)
+            suffix = f", +{remaining} rotation" if remaining else ""
+            suffix += f" (+{bench} bench)" if bench else ""
+            parts.append(f"{label}: {', '.join(shown)}{suffix}".strip())
+    for lost_side, opponent_side in (("away", "home"), ("home", "away")):
+        points = row.get(f"{lost_side}_defense_collapse_points") or 0
+        if points > 0:
+            opponent = team_names.get(row.get(opponent_side, ""), row.get(opponent_side, "opponent"))
+            parts.append(f"Def collapse boosts {opponent} (+{points:.1f})")
+    if edge is None:
+        edge = row.get("edge")
+    if edge not in (None, ""):
+        parts.append(f"{float(edge):+.1f} edge")
+    fatigued = [team_names.get(row.get(s, ""), row.get(s, s)) for s in ("away", "home")
+                if row.get(f"{s}_b2b")]
+    if not fatigued and "B2B fatigue" in row.get("reason", ""):
+        if re.search(r"away and home B2B fatigue", row["reason"]):
+            fatigued = ["Away", "Home"]
+        else:
+            fatigued = re.findall(r"(?:away|home) B2B fatigue", row["reason"])
+            fatigued = [entry.split()[0].title() for entry in fatigued]
+    if fatigued:
+        parts.append("B2B fatigue: " + ", ".join(fatigued))
+    pace_delta = sum(row.get(f"{s}_pace_adjustment") or 0 for s in ("away", "home"))
+    if pace_delta:
+        parts.append(f"lineup pace {pace_delta:+.1f}")
+    if not any("Def collapse" in part for part in parts):
+        collapse = re.search(r"Def collapse boosts ([^(;]+) \(([+]?\d+(?:\.\d+)?)\)",
+                             row.get("reason", ""))
+        if collapse:
+            parts.append(f"Def collapse boosts {collapse[1].strip()} ({float(collapse[2]):+.1f})")
+    if not parts:
+        reason = row.get("reason", "")
+        reason = re.sub(r"(?:, )?(?:PTS/36 [\d.]+, )?estimated DRtg [\d.]+", "", reason)
+        reason = re.sub(r"(?:, )?\d+(?:\.\d+)? MPG", "", reason)
+        reason = re.sub(r"Injury Rates Incomplete; ?", "", reason)
+        reason = re.sub(r";\s*;", ";", reason).strip(" ;")
+        reason = re.sub(r"(?:away|home) [^;:]+: (?:Out|Doubtful), [^;]+", "", reason)
+        reason = re.sub(r"edge [+-]?\d+(?:\.\d+)? pts", "", reason, flags=re.I)
+        reason = re.sub(r"pace/defense boost [+-]?\d+(?:\.\d+)?", "", reason, flags=re.I)
+        reason = re.sub(r";\s*;", ";", reason).strip(" ;")
+        parts.append(reason or (code or "Availability data unavailable").replace("_", " ").title())
+    result = "; ".join(parts)
+    if len(result) > 176:
+        result = result[:173].rsplit(" ", 1)[0] + "..."
+    return result
 
 
 def historical_rows(path):
@@ -51,27 +132,56 @@ def decisions(rows, day):
             code = row.get("fd_over_block_code", "ANTI_STEAM") if side == "over" and guard != "PASS" else (
                 row.get("fd_under_block_code", "GUARDRAIL" if guard == "BLOCKED" else "MARKET_UNAVAILABLE")
                 if guard != "PASS" else "")
-            reason = ("[BUY_LOW_OVER] " if side == "over" and row.get("fd_buy_low_over") else "")
-            reason += (code.replace("_", " ").title() if code else
-                       "Unavailable market or calibration" if target is None or row[f"fd_{side}_probability"] is None else
-                       "Qualified" if active else "Below selection threshold")
-            source = row.get("injury_source") or ""
-            availability = [part.strip() for part in source.split("|")
-                            if any(f": {status}" in part for status in ("Out", "Doubtful", "Questionable"))]
-            if availability:
-                reason += "; " + "; ".join(availability)
-            price = row.get(f"fd_api_alt_{side}_price")
-            if row.get(f"fd_api_alt_{side}_line") != target:
-                price = None
+            reason_parts = []
+            unavailable = []
+            for team_side in ("away", "home"):
+                for status in ("out", "doubtful"):
+                    players = row.get(f"{team_side}_{status}_players") or []
+                    if isinstance(players, str):
+                        try:
+                            players = json.loads(players)
+                        except json.JSONDecodeError:
+                            players = []
+                    unavailable.extend(players if isinstance(players, list) else [])
+            for status, label in (("Out", "OUT"), ("Doubtful", "DOUBTFUL")):
+                players = [player for player in unavailable if player.get("status") == status]
+                names = [player["name"] for player in players if player.get("mpg", 0) >= 22]
+                bench = sum(player.get("mpg", 0) < 22 for player in players)
+                bench += sum(row.get(f"{team_side}_bench_{status.lower()}_count", 0) or 0
+                             for team_side in ("away", "home"))
+                if names or bench:
+                    suffix = f" (+{bench} bench)" if bench else ""
+                    reason_parts.append(f"{label}: {', '.join(names[:4])}{suffix}")
+            defense_points = sum(row.get(f"{team_side}_defense_collapse_points") or 0
+                                 for team_side in ("away", "home"))
+            if defense_points > 0:
+                reason_parts.append(f"Def collapse boosts opponent (+{defense_points:.1f})")
             edge = None if target is None else (
                 row["four_factors"] - target if side == "over" else target - row["four_factors"])
             if edge is not None:
-                reason += f"; edge {edge:+.1f} pts"
+                reason_parts.append(f"{edge:+.1f} edge")
+            if not reason_parts:
+                reason_parts.append(code.replace("_", " ").title() if code else
+                                    "Unavailable market or calibration" if target is None or row[f"fd_{side}_probability"] is None else
+                                    "Meets edge threshold" if active else "Below edge threshold")
+            price = row.get(f"fd_api_alt_{side}_price")
+            if row.get(f"fd_api_alt_{side}_line") != target:
+                price = None
             b2b = [s for s in ("away", "home") if row.get(f"{s}_b2b")]
             if b2b:
-                reason += "; " + " and ".join(b2b) + " B2B fatigue"
-            if row.get("pace_matchup_boost"):
-                reason += f"; pace/defense boost +{row['pace_matchup_boost']:.1f}"
+                reason_parts.append("B2B fatigue: " + ", ".join(b2b))
+            pace_delta = sum(row.get(f"{team_side}_pace_adjustment") or 0 for team_side in ("away", "home"))
+            if pace_delta:
+                reason_parts.append(f"lineup pace {pace_delta:+.1f}")
+            elif row.get("pace_matchup_boost"):
+                reason_parts.append(f"pace/matchup +{row['pace_matchup_boost']:.1f}")
+            reason = compact_reason(
+                dict(row, **{f"{team_side}_{field}": row.get(f"{team_side}_{field}")
+                             for team_side in ("away", "home")
+                             for field in ("out_players", "doubtful_players", "bench_out_count",
+                                           "bench_doubtful_count", "defense_collapse_points",
+                                           "pace_adjustment")}),
+                side=side, code=code, edge=edge)
             records.append(dict(game_id=row["game_id"], date=day.isoformat(),
                                 start_et=row["tip_et"], matchup=matchup_name(row),
                                 market=side.title(), main_line=row["fd_total"], buy_down_line=target,
