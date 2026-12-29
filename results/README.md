@@ -1,8 +1,6 @@
 # NBA daily picks · 2026-12-28
 
-Pre-tip refresh · Updated 2026-12-28 07:03 PM ET
-
-**Prior snapshot:** lines and decisions are from the 7:03 PM ET pre-update report. Injury review was unavailable; Market Blend probabilities were not retained.
+Pre-tip refresh · Updated 2026-12-28 07:09 PM ET
 
 ## PLAY vs. PASS Performance Scorecard
 
@@ -17,16 +15,16 @@ Scorecard includes both markets at recorded alternates; pushes and pending games
 
 | Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |
 |---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---|
-| 7:30 PM | Pelicans @ Raptors | 108.6 | 112.1 | 220.7 | Over 220.5 / -146 | +0.2 | 47.7% | — | 47.7% | PASS | Injuries Unavailable |
-| 8:00 PM | Cavaliers @ Celtics | 102.8 | 116.0 | 218.7 | Over 219.5 / -150 | -0.8 | 45.9% | — | 45.9% | PASS | Injuries Unavailable |
-| 9:00 PM | Warriors @ Suns | 107.5 | 114.5 | 222.0 | Over 216.5 / — | +5.5 | 56.8% | — | 56.8% | PASS | Injuries Unavailable |
-| 10:30 PM | Timberwolves @ Nuggets | 111.1 | 113.8 | 224.9 | Over 226.5 / -156 | -1.6 | 44.6% | — | 44.6% | PASS | Injuries Unavailable |
+| 7:30 PM | Pelicans @ Raptors | 109.9 | 98.2 | 208.0 | Over 220.5 / — | -12.5 | 27.0% | 46.0% | 27.0% | PASS | Two Sided Floor; home Trayce Jackson-Davis: Out, 8.7 MPG; home Scottie Barnes: Out, 35.0 MPG, PTS/36 28.9, estimated DRtg 110.8; home Kawhi Leonard: Out, 26.0 MPG, PTS/36 27.0, estimated DRtg 84.5; edge -12.5 pts |
+| 8:00 PM | Cavaliers @ Celtics | 102.8 | 118.5 | 221.2 | Over 219.5 / -150 | +1.7 | 50.3% | 53.6% | 50.3% | PASS | Injury Rates Incomplete; away Jaylon Tyson: Out, 22.6 MPG; away Nae'Qwan Tomlin: Out, player rates unavailable; edge +1.7 pts; away B2B fatigue; pace/defense boost +2.5 |
+| 9:00 PM | Warriors @ Suns | 106.7 | 114.7 | 221.4 | Over 216.5 / — | +4.9 | 55.8% | 53.7% | 55.8% | PASS | Injury Rates Incomplete; away Al Horford: Out, 16.7 MPG; away Stephen Curry: Out, 28.6 MPG, PTS/36 35.7, estimated DRtg 109.8; away De'Anthony Melton: Out, 23.2 MPG; away Moses Moody: Out, player rates unavailable; away Draymond Green: Out, 25.9 MPG, PTS/36 5.9, estimated DRtg 110.3; home Dillon Brooks: Out, 29.1 MPG, PTS/36 21.4, estimated DRtg 115.0; home Mark Williams: Out, player rates unavailable; home Koa Peat: Out, 4.4 MPG; edge +4.9 pts; away B2B fatigue |
+| 10:30 PM | Timberwolves @ Nuggets | 113.9 | 114.3 | 228.2 | Over 226.5 / -156 | +1.7 | 50.3% | 55.2% | 50.3% | PASS | Below selection threshold; away Jaylen Clark: Out, 14.0 MPG; away Terrence Shannon Jr.: Out, 24.7 MPG, PTS/36 20.0, estimated DRtg 105.5; away Jonathan Kuminga: Out, 31.6 MPG, PTS/36 16.3, estimated DRtg 107.0; away Bones Hyland: Out, 18.0 MPG; away Joan Beringer: Out, 17.6 MPG; home Spencer Jones: Out, 16.6 MPG; home Trevon Brazile: Out, 18.0 MPG; edge +1.7 pts; away and home B2B fatigue; pace/defense boost +2.0 |
 
 ## Table 2: Under Totals
 
 | Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |
 |---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---|
-| 7:30 PM | Pelicans @ Raptors | 108.6 | 112.1 | 220.7 | Under 226.5 / -148 | +5.8 | 62.6% | — | 62.6% | PASS | Injury review unavailable; legacy snapshot |
-| 8:00 PM | Cavaliers @ Celtics | 102.8 | 116.0 | 218.7 | Under 225.5 / -140 | +6.8 | 64.2% | — | 64.2% | PASS | Injury review unavailable; legacy snapshot |
-| 9:00 PM | Warriors @ Suns | 107.5 | 114.5 | 222.0 | Under 222.5 / — | +0.5 | 53.6% | — | 53.6% | PASS | Injury review unavailable; legacy snapshot |
-| 10:30 PM | Timberwolves @ Nuggets | 111.1 | 113.8 | 224.9 | Under 232.5 / -136 | +7.6 | 65.5% | — | 65.5% | PASS | Injury review unavailable; legacy snapshot |
+| 7:30 PM | Pelicans @ Raptors | 109.9 | 98.2 | 208.0 | Under 226.5 / — | +18.5 | 80.9% | 66.5% | 80.9% | PASS | Under Guardrail; home Trayce Jackson-Davis: Out, 8.7 MPG; home Scottie Barnes: Out, 35.0 MPG, PTS/36 28.9, estimated DRtg 110.8; home Kawhi Leonard: Out, 26.0 MPG, PTS/36 27.0, estimated DRtg 84.5; edge +18.5 pts |
+| 8:00 PM | Cavaliers @ Celtics | 102.8 | 118.5 | 221.2 | Under 225.5 / -140 | +4.3 | 60.1% | 59.2% | 60.1% | PASS | Injury Rates Incomplete; away Jaylon Tyson: Out, 22.6 MPG; away Nae'Qwan Tomlin: Out, player rates unavailable; edge +4.3 pts; away B2B fatigue; pace/defense boost +2.5 |
+| 9:00 PM | Warriors @ Suns | 106.7 | 114.7 | 221.4 | Under 222.5 / — | +1.1 | 54.6% | 59.2% | 54.6% | PASS | Injury Rates Incomplete; away Al Horford: Out, 16.7 MPG; away Stephen Curry: Out, 28.6 MPG, PTS/36 35.7, estimated DRtg 109.8; away De'Anthony Melton: Out, 23.2 MPG; away Moses Moody: Out, player rates unavailable; away Draymond Green: Out, 25.9 MPG, PTS/36 5.9, estimated DRtg 110.3; home Dillon Brooks: Out, 29.1 MPG, PTS/36 21.4, estimated DRtg 115.0; home Mark Williams: Out, player rates unavailable; home Koa Peat: Out, 4.4 MPG; edge +1.1 pts; away B2B fatigue |
+| 10:30 PM | Timberwolves @ Nuggets | 113.9 | 114.3 | 228.2 | Under 232.5 / -136 | +4.3 | 60.1% | 57.7% | 60.1% | PLAY | Qualified; away Jaylen Clark: Out, 14.0 MPG; away Terrence Shannon Jr.: Out, 24.7 MPG, PTS/36 20.0, estimated DRtg 105.5; away Jonathan Kuminga: Out, 31.6 MPG, PTS/36 16.3, estimated DRtg 107.0; away Bones Hyland: Out, 18.0 MPG; away Joan Beringer: Out, 17.6 MPG; home Spencer Jones: Out, 16.6 MPG; home Trevon Brazile: Out, 18.0 MPG; edge +4.3 pts; away and home B2B fatigue; pace/defense boost +2.0 |
