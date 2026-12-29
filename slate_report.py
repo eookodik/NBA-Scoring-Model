@@ -87,13 +87,12 @@ def fanduel_totals(games, day, *, now=None, events=None, opening_quotes=None):
 
 
 def rating(primary, blend, guardrail, *, edge, under=False):
-    if primary is None or blend is None or edge is None or guardrail != "PASS":
+    if primary is None or edge is None:
         return "PASS"
-    if primary >= .55 and blend >= .52:
-        if primary >= .63 and edge >= 5:
-            return "TOP PRIORITY"
-        if primary >= .57 and edge >= 3:
-            return "STRONG LEAN"
+    if edge >= 4.5 and primary >= .57:
+        return "TOP PRIORITY"
+    if 3.0 <= edge < 4.5 and primary >= .545:
+        return "STRONG LEAN"
     return "PASS"
 
 
@@ -191,27 +190,21 @@ def actual_alt_prices(row):
 
 def write_slate(path, rows, day, *, generated=None, history=None):
     now = generated or datetime.now(ET)
-    slate = [r for r in rows if r["forecast_date_et"] == day.isoformat()]
-    first = min((instant(r["tip_et"]) for r in slate), default=None)
-    if first is None:
-        stage = "No scheduled games"
-    elif now >= first:
-        stage = "Post-tip snapshot"
-    elif first - now <= timedelta(minutes=45):
-        stage = "Pre-tip refresh"
-    else:
-        stage = "Early preview"
     from slate_tracking import decisions
 
-    slate = sorted(slate, key=lambda row: instant(row["tip_et"]))
-    records = decisions(slate, day)
+    slate = [r for r in rows if r.get("actual_total") is None
+             and r["forecast_date_et"] >= day.isoformat()
+             and (r["forecast_date_et"] == day.isoformat()
+                  or instant(r["tip_et"]) <= now + timedelta(hours=72))]
+    dates = sorted({r["forecast_date_et"] for r in slate})
+    records = [record for text in dates
+               for record in decisions(slate, datetime.fromisoformat(text).date())]
     if history is not None:
-        saved = {(r["game_id"], r["market"]): r for r in history if r["date"] == day.isoformat()}
-        for record in records:
-            saved.setdefault((record["game_id"], record["market"]), record)
-        records = sorted(saved.values(), key=lambda r: (instant(r["start_et"]), r["matchup"], r["market"]))
+        saved = {(r["date"], r["game_id"], r["market"]): r for r in history}
+        records = [saved.get((r["date"], r["game_id"], r["market"]), r) for r in records]
+    records.sort(key=lambda r: (instant(r["start_et"]), r["matchup"], r["market"]))
     lines = [f"# NBA daily picks · {day.isoformat()}", "",
-             f"{stage} · Updated {now.astimezone(ET):%Y-%m-%d %I:%M %p} ET", "",
+             f"Updated {now.astimezone(ET):%Y-%m-%d %I:%M %p} ET", "",
              "## PLAY vs. PASS Performance Scorecard", "",
              "| Decision | W–L | Win % |", "|---|---:|---:|"]
     for label, decision in (("PLAY decisions", "PLAY"), ("PASS decisions", "PASS")):
@@ -220,20 +213,19 @@ def write_slate(path, rows, day, *, generated=None, history=None):
         losses = sum(r.get("result") == "LOSS" for r in settled)
         pct = f"{wins / (wins + losses):.1%}" if wins + losses else "—"
         lines.append(f"| {label} | {wins}–{losses} | {pct} |")
-    lines.extend(["", "Scorecard includes both markets at recorded alternates; pushes and pending games are excluded. "
-                  "Historical LEAN ratings count as PASS and historical Under ratings were paper-only; "
-                  "missing historical PASS decisions are not inferred. "
-                  "Win % is the Four Factors probability; Market Blend is a separate screen.", ""])
-    for side in ("Over", "Under"):
-        lines.extend([f"## Table {1 if side == 'Over' else 2}: {side} Totals", "",
+    def table(title, selected, upcoming=False):
+        lines.extend(["", f"## {title}", "",
                       "| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |",
                       "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---|"])
-        for record in (r for r in records if r["market"] == side):
+        for record in selected:
+            side = record["market"]
             target, price = record["buy_down_line"], record["odds"]
             target = float(target) if target not in ("", None) else None
             price = float(price) if price not in ("", None) else None
             pick = f"{side} {target:g}" if target is not None else "—"
             pick += f" / {int(price):+d}" if price is not None else " / —"
+            if record.get("book") in {"fd", "dk"}:
+                pick += " FD" if record["book"] == "fd" else " DK"
             edge = f'{float(record["edge"]):+.1f}' if record["edge"] not in ("", None) else "—"
             chance = record.get("win_probability")
             chance = float(chance) if chance not in ("", None) else None
@@ -241,11 +233,19 @@ def write_slate(path, rows, day, *, generated=None, history=None):
             blend = record.get("market_blend_probability")
             blend_pct = f"{float(blend):.1%}" if blend not in ("", None) else "—"
             ff = record.get("four_factors_probability")
-            ff_pct = f"{float(ff):.1%}" if ff not in ("", None) else pct
-            tip = instant(record["start_et"]).strftime("%I:%M %p").lstrip("0")
-            reason = record["reason"].replace("|", "/").replace("\n", " ")
-            lines.append(f'| {tip} | {record["matchup"]} | {float(record["away_proj"]):.1f} | '
-                         f'{float(record["home_proj"]):.1f} | {float(record["total_proj"]):.1f} | {pick} | '
-                         f'{edge} | {ff_pct} | {blend_pct} | {pct} | {record["decision"]} | {reason} |')
-        lines.append("")
+            ff_pct = f"{float(ff):.1%}" if ff not in ("", None) else "—"
+            tip = instant(record["start_et"]).strftime("%b %d %I:%M %p" if upcoming else "%I:%M %p").lstrip("0")
+            reason = record["reason"].replace("|", "/").replace("\n", " ").replace("\r", " ")
+            def score(key):
+                return f'{float(record[key]):.1f}' if record.get(key) not in ("", None) else "—"
+            decision = record["decision"]
+            if decision == "PLAY" and record.get("tier"):
+                decision += f' · {record["tier"]}'
+            lines.append(f'| {tip} | {record["matchup"]} | {score("away_proj")} | '
+                         f'{score("home_proj")} | {score("total_proj")} | {pick} | '
+                         f'{edge} | {ff_pct} | {blend_pct} | {pct} | {decision} | {reason} |')
+    for side in ("Over", "Under"):
+        table(f"Today's {side} Totals",
+              [r for r in records if r["date"] == day.isoformat() and r["market"] == side])
+    table("Upcoming NBA Slate (Next 72 Hours)", [r for r in records if r["date"] > day.isoformat()], True)
     path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")

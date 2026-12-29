@@ -33,20 +33,20 @@ class ReplacementTests(unittest.TestCase):
         result = self.calculate()
         self.assertAlmostEqual(result["home_injury_gross"], -20)
         self.assertAlmostEqual(result["home_replacement_offset"], 20)
-        self.assertAlmostEqual(result["home_defense_adj_per100"], 1.5)
+        self.assertAlmostEqual(result["home_defense_collapse_points"], 2.5)
         self.assertEqual(result["home_creator_status"], "Out")
         self.assertEqual(result["injury_auto_status"], "ESPN_REVIEWED")
-        self.assertLess(self.calculate(defensive_points=90)["home_defense_adj_per100"], 0)
+        self.assertEqual(self.calculate(defensive_points=90)["home_defense_collapse_points"], 0)
         self.payload["injuries"][0]["injuries"][0]["status"] = "Doubtful"
-        self.assertEqual(self.calculate()["home_defense_adj_per100"], 1.5)
+        self.assertEqual(self.calculate()["home_defense_collapse_points"], 0)
 
-    def test_incomplete_or_unavailable_rotation_does_not_infer_offset(self):
-        self.assertEqual(self.calculate(count=1)["home_replacement_status"], "Unavailable")
+    def test_missing_rotation_uses_default_replacement(self):
+        self.assertEqual(self.calculate(count=1)["home_replacement_status"], "Applied")
         self.recent["AAA"].append(None)
-        self.assertEqual(self.calculate()["home_replacement_status"], "Unavailable")
+        self.assertEqual(self.calculate()["home_replacement_status"], "Applied")
 
     def test_below_rotation_threshold_does_not_adjust(self):
-        self.rates["out"] = (20, 23.9, 10)
+        self.rates["out"] = (20, 21.9, 10)
         result = self.calculate()
         self.assertEqual(float(result["home_points_adj"]), 0)
         self.assertEqual(result["home_defense_adj_per100"], 0)
@@ -65,7 +65,7 @@ class ReplacementTests(unittest.TestCase):
                                  team_statistics=stats)
         self.assertEqual(result["injury_auto_status"], "ESPN_REVIEWED")
         self.assertAlmostEqual(float(result["home_points_adj"]), -7.5)
-        self.assertAlmostEqual(result["home_defense_collapse_points"], 1.5)
+        self.assertAlmostEqual(result["home_defense_collapse_points"], 2.5)
         self.assertAlmostEqual(result["home_pace_adjustment"], 2.5)
         self.assertEqual(result["home_out_players"], [
             {"name": "Starter", "mpg": 30, "status": "Out"}])
@@ -123,7 +123,7 @@ class ContextTests(unittest.TestCase):
         rows = evaluate(games, boxes, {}, date(2026, 12, 7))
         self.assertEqual({row["game_id"] for row in rows}, {game["game_id"] for game in games})
         early = next(row for row in rows if row["forecast_variant"] == "Score fallback")
-        self.assertEqual(early["fd_over_block_code"], "INSUFFICIENT_BOXES")
+        self.assertEqual(early["fd_over_block_code"], "")
         self.assertEqual(early["fd_over_rating"], "PASS")
 
     def test_defense_adjustment_increases_opponent_forecast(self):
@@ -131,13 +131,12 @@ class ContextTests(unittest.TestCase):
         original = evaluate(games, boxes, {}, date(2026, 12, 7))
         target = next(row for row in original if row["late_game_script"] == "neutral")
         override = {"injury_review": "Adjusted", "injury_source": "test", "injury_review_utc": "2026-01-01T00:00Z",
-                    "slate_order": "1", "home_defense_adj_per100": 2}
+                    "slate_order": "1", "home_defense_collapse_points": 2}
         changed = next(row for row in evaluate(games, boxes, {target["game_id"]: override}, date(2026, 12, 7))
                        if row["game_id"] == target["game_id"])
-        self.assertAlmostEqual(changed["four_factors_away"] - target["four_factors_away"],
-                               2 * target["pace"] / 100, places=2)
+        self.assertAlmostEqual(changed["four_factors_away"] - target["four_factors_away"], 2, places=2)
 
-    def test_blowout_blocks_evaluated_over(self):
+    def test_blowout_does_not_block_evaluated_over(self):
         games, boxes = read_csv("ppp_games.csv"), read_csv("ppp_boxes.csv")
         target = games[-1]
         target.update(home_spread=14.5, report_fd_total=220, dk_pregame_current=220,
@@ -147,22 +146,25 @@ class ContextTests(unittest.TestCase):
                     "home_creator_status": "Out"}
         row = next(r for r in evaluate(games, boxes, {target["game_id"]: override}, date(2026, 12, 7))
                    if r["game_id"] == target["game_id"])
-        self.assertEqual(row["fd_over_block_code"], "BLOCKED_BLOWOUT_PACE")
+        self.assertEqual(row["fd_over_block_code"], "")
         self.assertEqual(row["fd_over_rating"], "PASS")
 
     def test_b2b_defense_and_offense_are_separate(self):
-        profile = (.54, .13, .25, .24)
-        args = (profile, profile, profile, .78, 1.12, 100)
-        baseline = projected_score(*args, 0, 0, 0, 0)
-        offense = projected_score(*args, 1, 0, 0, 0)
-        defense = projected_score(*args, 0, 0, 0, 0, 1)
-        both = projected_score(*args, 1, 0, 0, 0, 1)
-        self.assertAlmostEqual(offense[0] - baseline[0], -.6)
-        self.assertGreater(defense[3], 0)
-        self.assertAlmostEqual(defense[0] - baseline[0], defense[3])
-        self.assertAlmostEqual(both[0] - baseline[0], defense[3] - .6)
-        self.assertEqual(defense[2][0], .545)
-        self.assertEqual(defense[2][3], .25)
+        from model import forecast
+        game = dict(game_id="1", tip_utc="2026-12-10T23:00Z", away="AAA", home="BBB", neutral="0")
+        def prior(day):
+            return dict(date=date(2026, 12, day), scored=110, allowed=110,
+                        pace=None, ortg=None, drtg=None)
+        def prediction(away_day, home_day):
+            return forecast(game, {"AAA": [prior(away_day)], "BBB": [prior(home_day)]},
+                            (112, 112, 100, 1.2), {})
+        baseline = prediction(7, 7)
+        away = prediction(9, 7)
+        home = prediction(7, 9)
+        self.assertAlmostEqual(away["away_forecast"] - baseline["away_forecast"], -1.8)
+        self.assertAlmostEqual(away["home_forecast"] - baseline["home_forecast"], 1.5)
+        self.assertAlmostEqual(home["home_forecast"] - baseline["home_forecast"], -.8)
+        self.assertAlmostEqual(home["away_forecast"] - baseline["away_forecast"], .8)
 
     def test_late_game_boundaries_and_no_overtime_amplification(self):
         self.assertAlmostEqual(late_game_adjustment(110, 115, 5), 1.375)
@@ -179,8 +181,9 @@ class ContextTests(unittest.TestCase):
             path = Path(tmp) / "slate.md"
             write_slate(path, [row], date.fromisoformat(row["forecast_date_et"]))
             text = path.read_text()
-            self.assertIn("## Table 1: Over Totals", text)
-            self.assertIn("## Table 2: Under Totals", text)
+            self.assertIn("## Today's Over Totals", text)
+            self.assertIn("## Today's Under Totals", text)
+            self.assertIn("## Upcoming NBA Slate (Next 72 Hours)", text)
             self.assertIn("| Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |", text)
 
     def test_net_replacement_enters_forecast(self):

@@ -26,6 +26,7 @@ class OddsClient:
         self.status = "NO_KEY" if not self.key else "UNAVAILABLE"
 
     def request(self, endpoint, **params):
+        params.update(regions="us", bookmakers="fanduel,draftkings")
         url = f"{BASE}/{endpoint}?{urlencode(dict(apiKey=self.key, **params))}"
         try:
             with urlopen(Request(url, headers={"Accept": "application/json"}), timeout=12) as response:
@@ -51,7 +52,7 @@ class OddsClient:
         start = datetime.combine(day, datetime.min.time(), ET)
         end = datetime.combine(day + timedelta(days=1), datetime.min.time(), ET)
         utc = lambda t: t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        rows = self.request(f"{NBA}/odds", bookmakers="draftkings,fanduel", markets="totals,spreads",
+        rows = self.request(f"{NBA}/odds", markets="totals,spreads",
                             oddsFormat="american", commenceTimeFrom=utc(start), commenceTimeTo=utc(end))
         if isinstance(rows, list):
             self.status = "OK"
@@ -62,7 +63,7 @@ class OddsClient:
         if not self.can_spend():
             return None
         self.attempted_alternates += 1
-        return self.request(f"{NBA}/events/{quote(event_id, safe='')}/odds", bookmakers="draftkings,fanduel",
+        return self.request(f"{NBA}/events/{quote(event_id, safe='')}/odds",
                             markets="alternate_totals", oddsFormat="american")
 
     def summary(self):

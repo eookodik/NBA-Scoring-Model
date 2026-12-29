@@ -1,5 +1,9 @@
 # NBA Over Model V1.0
 
+The current published slate methodology is in [docs/RULES.md](docs/RULES.md).
+The V1 audit and guardrail descriptions below document the historical research
+pipeline and do not describe the current slate grading rules.
+
 [Today’s NBA picks and parlays](results/README.md) · [Permanent NBA model instructions](NBA_INSTRUCTIONS.md)
 
 Independent NBA team scores and game totals, with a rolling 2026–27 audit and FanDuel Over-only slate output. Python 3.10 or newer with the standard library. Run the commands from the extracted folder. The included data covers October 20 through December 7, 2026 ET.
@@ -58,6 +62,8 @@ The 10-point projected-margin group is a pregame diagnostic. The 15-point actual
 
 Run `python3 ppp.py` from the repo root to reproduce the 262-game benchmark through December 7 and the separate December 8 forecasts. Inputs are `ppp_games.csv` and `ppp_boxes.csv`. The latter contains final ESPN box totals and end-of-game timestamps. To regenerate it after running the collector for a new end date, use `python3 ppp.py --games path/to/games.csv --boxes path/to/boxes.csv --extract-from cache/boxes`. Outputs are in `reports/ppp/`. The existing V1 forecast remains in the workflow alongside the Four Factors market log.
 
+Missing cached boxes are reported and omitted from Four Factors history; both sides of an incomplete game are omitted together. The game itself remains in the evaluation.
+
 The four inputs are eFG% = (FGM + 0.5 × 3PM) / FGA, TOV% = turnovers / estimated possessions, ORB% = ORB / (ORB + opposing DRB), and FTr = FTA / FGA. Each team’s offense and opposing defensive allowance use 60% season-to-date and 40% seven-game EWMA with a three-game half-life. Season and recent profiles shrink toward the prior league baseline with six and two games of prior weight, respectively. Matchup rates apply 75% of the sum of the offensive and opposing defensive deviations from league average. The scoring formula estimates PPP from the four rates and prior league free-throw accuracy, anchoring the matchup differential to observed league PPP. It approximates FG% as eFG% minus 0.06 for the rebound term.
 
 The Four Factors forecast retains V1 pace, home advantage and expected overtime. It incorporates separate B2B offensive fatigue and opponent eFG/FTr increases, a projected-margin-based fourth-quarter scoring scenario, and an automatic replacement-scoring offset to eligible live injury deductions. The exact provisional formulas and missing-data rules are in [NBA_INSTRUCTIONS.md](NBA_INSTRUCTIONS.md); the daily market log contains the adjustment breakdown. Manual injury scenarios remain net inputs. Historical injury and replacement inputs were unavailable, so the replay does not validate the live replacement effect. Previously committed benchmark artifacts reflect the older equation until regenerated. The weighted forecast uses 60% Four Factors and 40% simple scoring.
@@ -108,6 +114,8 @@ The separate Under watch uses wide Four Factors Under probability of at least 55
 
 The workflow fetches ESPN's structured NBA injuries endpoint before reviewing today's remaining games, joining athletes by ESPN ID to earlier final box scores. Questionable rotation players (at least 24 MPG) are flagged. For Out and Doubtful rotation players it estimates replacement PTS/36, usage redistribution and defensive impact using a box-score-derived player DRtg proxy. Missing player rates, replacement minutes and feed failures are reported as incomplete; they do not qualify an Over. These are provisional estimates, not observed on-court ratings, and ESPN is not independent verification of the official NBA report.
 
+ESPN cumulative player points and minutes are converted to per-36 rates, with PTS/36 clamped to 5–42 and player DRtg to 98–126. Unlogged rates default to 14 PTS/36 and 113.5 DRtg.
+
 The DraftKings market in the checked ESPN feed exposes the standard total and its prices. Only a separately identified DraftKings alternate at the exact target can populate the actual-price field. When it is unavailable, the pregame log records the exact paper target and an assumed −170 in the paper columns. The separate paper-price table settles that assumption on one paper unit, while verified-quote ROI and actual-stake ROI remain separate. The ledger freezes the paper price with the original qualifying snapshot.
 
 The 10:23 a.m. ET run settles earlier games and publishes the morning report. A second schedule checks the first NBA tip every 15 minutes between 9 a.m. and 11 p.m. ET. It targets a 30–45 minute lead and accepts a 20–45 minute actual window to absorb normal GitHub queue delays. Only an in-window check runs the full pre-tip refresh. New automated paper picks are frozen no earlier than 45 minutes before the first tip. The report records a pregame snapshot, and the archived close is available when ESPN publishes it. GitHub scheduling is best effort.
@@ -117,5 +125,7 @@ The published report uses separate Over and Under tables. `results/daily_slate.j
 ### The Odds API
 
 Set the repo secret `ODDS_API_KEY` for live `basketball_nba` standard totals, spreads and American odds from DraftKings and FanDuel. Requesting both markets consumes more API credits than totals alone. The workflow uses a free quota check, reserves 10 credits, and falls back to ESPN DraftKings and the existing public FanDuel board if the API cannot supply a fresh quote. DraftKings' opener and opener prices come from ESPN when available. The public board's reported FanDuel opener is logged when explicitly attributed to FanDuel. The live API supplies current quotes. Its first daily observation for each book is carried forward with its timestamp and price as a separate field. It is not presented as a sportsbook opener or used as a substitute for the DraftKings guardrail opener.
+
+Every Odds API request specifies `regions=us` and `bookmakers=fanduel,draftkings`.
 
 The pre-tip refresh requests the event-level `alternate_totals` market only for games that clear an Over or Under screen. Both books share one request per screened event in that refresh. The exact three-point alternate and its American price must be published by that book. The daily log records both directions when available. Only an exact DraftKings Over quote replaces the verified Over paper-ledger price. Missing alternates remain blank in actual-price fields and can still use the separately labeled −170 paper assumption. A manual quote remains an explicit override.

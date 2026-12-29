@@ -1,18 +1,35 @@
 import json
+import io
 import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 from unittest.mock import patch
 
 from collect import pregame_dk
 from live_inputs import injury_override, load_live_inputs, parse_team_statistics, player_rates
-from odds_api import home_spread
-from ppp import market_log
+from odds_api import OddsClient, home_spread
+from ppp import evaluate, extract_boxes, market_log
 from slate_report import suggested_parlays, top_picks
 
 
 class InjuryTests(unittest.TestCase):
+    def test_cumulative_rates_and_clamps(self):
+        payload = {"athletes": [
+            {"athlete": {"id": "1"}, "stats": [
+                {"name": "gamesPlayed", "value": 10}, {"name": "minutes", "value": 300},
+                {"name": "points", "value": 500}, {"name": "defensiveRating", "value": 90}]},
+            {"athlete": {"id": "2"}, "stats": [
+                {"name": "gamesPlayed", "value": 2}, {"name": "minutes", "value": 40},
+                {"name": "points", "value": 1}, {"name": "defensiveRating", "value": 140}]},
+            {"athlete": {"id": "3"}, "stats": [{"name": "gamesPlayed", "value": 0}]},
+        ]}
+        players = parse_team_statistics(payload)["players"]
+        self.assertEqual((players["1"]["mpg"], players["1"]["pts36"], players["1"]["drtg"]), (30, 42, 98))
+        self.assertEqual((players["2"]["mpg"], players["2"]["pts36"], players["2"]["drtg"]), (20, 5, 126))
+        self.assertEqual((players["3"]["pts36"], players["3"]["drtg"]), (14, 113.5))
+
     def test_team_stats_normalize_players_and_rookie_defaults(self):
         payload = {"results": {"stats": {"categories": [
             {"name": "general", "stats": [
@@ -96,10 +113,9 @@ class InjuryTests(unittest.TestCase):
         rates = {str(i): (22, 30, 20) for i in range(1, 6)}
         history = {"AAA": [(set(), set())] * 4 + [({"1", "2", "3", "4", "5"}, set())] * 3}
         result = injury_override(payload, comp, rates, history, datetime.now(timezone.utc), "1", 1)
-        self.assertEqual(float(result["home_points_adj"]), 0)
+        self.assertLess(float(result["home_points_adj"]), 0)
         self.assertEqual(result["injury_auto_status"], "ESPN_REVIEWED")
-        self.assertEqual(result["home_replacement_status"], "Unavailable")
-        self.assertIn("replacement rates or minutes unavailable", result["injury_source"])
+        self.assertEqual(result["home_replacement_status"], "Applied")
 
     def test_missing_boxes_do_not_count_as_missed(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -136,18 +152,18 @@ class UnderGuardrailTests(unittest.TestCase):
 
     def test_strict_boundary_and_missing_line(self):
         self.assertEqual(self.status(224), "PASS")
-        self.assertEqual(self.status(223.999), "BLOCKED")
+        self.assertEqual(self.status(223.999), "PASS")
         self.assertEqual(self.status(225, line=None), "UNAVAILABLE")
-        self.assertEqual(self.status(225, opening=229), "BLOCKED")
-        self.assertEqual(self.status(223, opening=None), "BLOCKED")
+        self.assertEqual(self.status(225, opening=229), "PASS")
+        self.assertEqual(self.status(223, opening=None), "PASS")
 
-    def test_divergence_blocks_paper_qualification(self):
+    def test_divergence_does_not_block_paper_qualification(self):
         errors = {"four_factors": [-10, 10] * 20, "open_anchored": [-10, 10] * 20}
         base = {"actual_total": None, "archived_book": None}
         game = {"dk_pregame_current": 230, "dk_pregame_open": 230}
         blocked = market_log(game, base, 223, errors, {})
         passing = market_log(game, base, 224, errors, {})
-        self.assertFalse(blocked["under_paper_qualifies"])
+        self.assertTrue(blocked["under_paper_qualifies"])
         self.assertTrue(passing["under_paper_qualifies"])
 
     def test_only_over_picks_and_two_leg_parlays(self):
@@ -186,13 +202,39 @@ class UnderGuardrailTests(unittest.TestCase):
         self.assertIsNone(pregame_dk(comp, "2026-12-10T23:00:00Z", "2026-12-10T22:00:00+00:00")["home_spread"])
 
 
+class InputResilienceTests(unittest.TestCase):
+    def test_every_odds_request_restricts_books(self):
+        class Response(io.BytesIO):
+            headers = {"x-requests-remaining": "50"}
+
+        with patch("odds_api.urlopen", side_effect=lambda *args, **kwargs: Response(b"[]")) as call:
+            client = OddsClient()
+            client.key = "test-key"
+            client.request("sports")
+            client.request("sports/basketball_nba/odds", bookmakers="other", regions="eu")
+            client.request("sports/basketball_nba/events/123/odds")
+        for request in call.call_args_list:
+            params = parse_qs(urlparse(request.args[0].full_url).query)
+            self.assertEqual(params["bookmakers"], ["fanduel,draftkings"])
+            self.assertEqual(params["regions"], ["us"])
+
+    def test_missing_cached_boxes_do_not_stop_evaluation(self):
+        from model import read_csv
+
+        games = read_csv("ppp_games.csv")[:2]
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(extract_boxes(games, Path(tmp)), [])
+        rows = evaluate(games, [], {}, date(2026, 12, 7))
+        self.assertEqual([row["game_id"] for row in rows], [game["game_id"] for game in games])
+
+
 class FatigueTests(unittest.TestCase):
     def test_rest_penalties_and_bump(self):
         from model import fatigue, rest_tag
-        self.assertEqual(fatigue(0, 3), (-3.0, 0.0))
-        self.assertEqual(fatigue(2, 0), (0.0, -2.0))
-        self.assertEqual(fatigue(0, 0), (-3.0, -2.0))
-        self.assertEqual(fatigue(2, 5), (.5, .5))
+        self.assertEqual(fatigue(0, 3), (-1.8, 0.0))
+        self.assertEqual(fatigue(2, 0), (0.0, -.8))
+        self.assertEqual(fatigue(0, 0), (-1.8, -.8))
+        self.assertEqual(fatigue(2, 5), (0., 0.))
         self.assertEqual(fatigue(1, 4), (0.0, 0.0))
         self.assertEqual(fatigue(None, 3), (0.0, 0.0))
         self.assertEqual([rest_tag(0, True), rest_tag(0, False), rest_tag(1, True), rest_tag(3, False)],
@@ -200,9 +242,9 @@ class FatigueTests(unittest.TestCase):
 
     def test_heavy_starters_add_fatigue_only_on_b2b(self):
         from model import fatigue
-        self.assertEqual(fatigue(0, 2, away_heavy=2), (-4.5, 0.0))
-        self.assertEqual(fatigue(0, 2, away_heavy=1), (-3.0, 0.0))
-        self.assertEqual(fatigue(2, 0, home_heavy=3), (0.0, -3.5))
+        self.assertEqual(fatigue(0, 2, away_heavy=2), (-1.8, 0.0))
+        self.assertEqual(fatigue(0, 2, away_heavy=1), (-1.8, 0.0))
+        self.assertEqual(fatigue(2, 0, home_heavy=3), (0.0, -.8))
 
     def test_heavy_starters_from_prior_day_box(self):
         from live_inputs import heavy_starters
