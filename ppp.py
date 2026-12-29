@@ -3,11 +3,12 @@
 import argparse
 import csv
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 import json
 from math import isfinite, sqrt
 from pathlib import Path
 from statistics import mean, NormalDist, stdev
+import sys
 
 from collect import write_csv
 from live_inputs import heavy_starters, load_live_inputs
@@ -39,7 +40,11 @@ def extract_boxes(games, path):
     for game in games:
         if not game["home_points"]:
             continue
-        summary = json.loads((path / f"{game['game_id']}.json").read_bytes())
+        try:
+            summary = json.loads((path / f"{game['game_id']}.json").read_bytes())
+        except FileNotFoundError:
+            print(f"Missing box cache for {game['game_id']}; skipping Four Factors history", file=sys.stderr)
+            continue
         finished = next(
             play["wallclock"] for play in reversed(summary["plays"])
             if play.get("text") == "End of Game" and play.get("wallclock")
@@ -52,13 +57,13 @@ def extract_boxes(games, path):
         for side, other in (("away", "home"), ("home", "away")):
             team, opponent = stats[side], stats[other]
             fgm, fga = map(int, team["fieldGoalsMade-fieldGoalsAttempted"].split("-"))
-            threes = int(team["threePointFieldGoalsMade-threePointFieldGoalsAttempted"].split("-")[0])
+            threes, three_attempts = map(int, team["threePointFieldGoalsMade-threePointFieldGoalsAttempted"].split("-"))
             ftm, fta = map(int, team["freeThrowsMade-freeThrowsAttempted"].split("-"))
             orb = int(team["offensiveRebounds"])
             drb = int(opponent["defensiveRebounds"])
             tov = int(team["totalTurnovers"])
             boxes.append(dict(game_id=game["game_id"], side=side, final_utc=finished, fgm=fgm, fga=fga,
-                              threes=threes, ftm=ftm, fta=fta, orb=orb, opp_drb=drb, tov=tov))
+                              threes=threes, three_attempts=three_attempts, ftm=ftm, fta=fta, orb=orb, opp_drb=drb, tov=tov))
     return boxes
 
 
@@ -71,14 +76,41 @@ def factors(row):
 
 
 def shrunk_profile(observations, league):
-    recent = list(reversed(observations[-7:]))
+    recent = list(reversed(observations[-10:]))
     weights = [.5 ** (lag / 3) for lag in range(len(recent))]
     profile = []
     for index, prior in enumerate(league):
         season = (sum(row[index] for row in observations) + 6 * prior) / (len(observations) + 6)
         ewma = (sum(w * row[index] for w, row in zip(weights, recent)) + 2 * prior) / (sum(weights) + 2)
-        profile.append(.60 * season + .40 * ewma)
+        last_five = observations[-5:]
+        momentum = (sum(row[index] for row in last_five) + 2 * prior) / (len(last_five) + 2)
+        profile.append(.45 * season + .35 * ewma + .20 * momentum)
     return profile
+
+
+def clamp_scores(away, home):
+    away, home = (max(85., min(145., score)) for score in (away, home))
+    target = max(175., min(275., away + home))
+    delta = target - away - home
+    away = max(85., min(145., away + delta / 2))
+    home = target - away
+    if not 85 <= home <= 145:
+        home = max(85., min(145., home))
+        away = target - home
+    return away, home
+
+
+def normal_probability(projection, target, side):
+    if projection is None or target is None:
+        return None
+    over = 1 - NormalDist(projection, 12).cdf(target)
+    return over if side == "over" else 1 - over
+
+
+def market_projection(model_total, current, opening):
+    if current is None:
+        return model_total
+    return .75 * model_total + .25 * current + .35 * (current - opening if opening is not None else 0)
 
 
 def factor_ppp(profile, ft_pct):
@@ -95,11 +127,8 @@ def projected_score(attack, defense, league, ft_pct, league_ppp, pace, b2b, venu
         center + .75 * (own - center + allowed - center)
         for own, allowed, center in zip(attack, defense, league)
     )
-    tired_defense = (matchup[0] + .005 * opponent_b2b, matchup[1], matchup[2],
-                     matchup[3] + .01 * opponent_b2b)
-    defensive_points = (factor_ppp(tired_defense, ft_pct) - factor_ppp(matchup, ft_pct)) * pace
-    ppp = league_ppp + factor_ppp(tired_defense, ft_pct) - factor_ppp(league, ft_pct) - .006 * b2b
-    return ppp * pace + venue + adjustment + ot / 2, ppp, tired_defense, defensive_points
+    ppp = league_ppp + factor_ppp(matchup, ft_pct) - factor_ppp(league, ft_pct)
+    return ppp * pace + venue + adjustment + ot / 2, ppp, matchup, 0.
 
 
 def late_game_adjustment(away, home, ot):
@@ -201,18 +230,9 @@ def under_probability(forecast, line, errors, *, spread_scale=1):
 
 
 def over_guardrail(opening, current, target, forecast, away, home, pace, away_top=False, home_top=False):
-    if min(away, home) < 106:
-        exception = pace >= 102 and ((away_top and away >= 122 and home >= 102) or
-                                     (home_top and home >= 122 and away >= 102))
-        if not exception:
-            return "BLOCKED", "TWO_SIDED_FLOOR", False
-    if opening is None or current is None or target is None:
+    if current is None or target is None:
         return "UNAVAILABLE", "MARKET_UNAVAILABLE", False
-    drop = opening - current
-    edge = forecast - target
-    if drop >= 1.5 and edge < 3.5:
-        return "BLOCKED", "ANTI_STEAM", False
-    return "PASS", "", drop >= 1.5 and edge >= 4
+    return "PASS", "", False
 
 
 def matchup_boost(base, injury):
@@ -242,15 +262,10 @@ def market_log(game, base, four, errors, quote):
     line_type = ("ARCHIVED_CLOSE" if archived else "PREGAME_SNAPSHOT") if line is not None else None
     move = line - opening if line is not None and opening is not None else None
     buy_down = line - 3 if line is not None else None
-    anti_steam = move is not None and move <= ANTI_STEAM_POINTS
-    guardrail = ("UNAVAILABLE" if move is None else
-                 "BLOCKED" if anti_steam and four - buy_down < 3.5 else "PASS")
-    buy_low = anti_steam and four - buy_down >= 4.0
+    guardrail = "UNAVAILABLE" if line is None else "PASS"
+    buy_low = False
     buy_up = line + 3 if line is not None else None
-    under_guardrail = (
-        "BLOCKED" if (move is not None and move >= 1.0) or (line is not None and four < line - DIVERGENCE_POINTS)
-        else "UNAVAILABLE" if move is None or line is None else "PASS"
-    )
+    under_guardrail = "UNAVAILABLE" if line is None else "PASS"
     blend = OPEN_WEIGHT * opening + (1 - OPEN_WEIGHT) * four if opening is not None else None
     alt_line, alt_price, stake = (number(quote, key) for key in ("dk_alt_over_line", "dk_alt_over_price", "placed_stake"))
     paper_alt_quote = alt_price if alt_line == buy_down else None
@@ -311,7 +326,9 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
     if len(indexed_boxes) != len(boxes):
         raise ValueError("Duplicate Four Factors game/side input")
     history = defaultdict(list)
+    team_profiles = defaultdict(list)
     league_observations, ot_history = [], []
+    three_rates = []
     league_points = league_possessions = ftm_total = fta_total = 0
     errors = {key: [] for key in (*RATING_COLUMNS, *MARKET_COLUMNS)}
     ridge_training = []
@@ -327,6 +344,11 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             raise ValueError(f"A prior-date final was unavailable at the {day} forecast cutoff")
         league = tuple(mean(row[index] for row in league_observations) for index in range(4)) if league_observations else STARTING_FACTORS
         league_ppp = league_points / league_possessions if league_possessions else 1.12
+        league_pace = mean(row[2] for values in team_profiles.values() for row in values) if team_profiles else 100.
+        league_three = mean(three_rates) if three_rates else .40
+        prior = (league_ppp * 100, league_ppp * 100, league_pace, league[0], league_three,
+                 league[3], league[1], league[2], league[0], league_three, league[3], league[1], league[2])
+        profiles = {team: shrunk_profile(values, prior) for team, values in team_profiles.items()}
         ft_pct = ftm_total / fta_total if fta_total else .78
         ot = (sum(ot_history) + 30 * 1.2) / (len(ot_history) + 30)
         ridge_fit = fit_open_residual_ridge(ridge_training)
@@ -338,26 +360,31 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             override = overrides.get(game_id, {})
             away, home = game["away"], game["home"]
             keys = (("away", away, home, -1.1), ("home", home, away, 1.1))
+            own_profiles = {team: profiles.get(team, list(prior)) for team in (away, home)}
+            pace = (own_profiles[away][2] + own_profiles[home][2]) / 2
+            pace += ((number(override, "away_pace_adjustment") or 0)
+                     + (number(override, "home_pace_adjustment") or 0)) / 2
+            pace = max(85., min(115., pace))
             side_results = {}
             for side, team, opponent, venue in keys:
-                attack = shrunk_profile(history[team, "offense"], league)
-                defense = shrunk_profile(history[opponent, "defense"], league)
-                side_results[side] = projected_score(
-                    attack, defense, league, ft_pct, league_ppp, base["pace"],
-                    base[f"{side}_back_to_back"], 0 if game["neutral"] == "1" else venue,
-                    base[f"{side}_adjustment"] + base[f"{side}_fatigue_adjustment"], ot,
-                    base[f"{'home' if side == 'away' else 'away'}_back_to_back"],
-                )
+                own, opposing = own_profiles[team], own_profiles[opponent]
+                attack = (own[3], own[6], own[7], own[5])
+                defense = (opposing[8], opposing[11], opposing[12], opposing[10])
+                matchup = tuple(center + .5 * (a - center + d - center)
+                                for a, d, center in zip(attack, defense, league))
+                factor_delta = .20 * (factor_ppp(matchup, ft_pct) - factor_ppp(league, ft_pct))
+                three_delta = 4 * (own[4] + opposing[9] - 2 * league_three)
+                other = "home" if side == "away" else "away"
+                defense_fatigue = (.8 if other == "home" else 1.5) * base[f"{other}_back_to_back"]
+                ppp = (own[0] + opposing[1]) / 200 + factor_delta
+                score = (ppp * pace + three_delta + (0 if game["neutral"] == "1" else venue)
+                         + base[f"{side}_adjustment"] + base[f"{side}_fatigue_adjustment"]
+                         + defense_fatigue + ot / 2)
+                side_results[side] = (score, ppp, matchup, defense_fatigue)
             af, hf = (side_results[s][0] for s in ("away", "home"))
-            if fallback:
-                af, hf = base["away_forecast"], base["home_forecast"]
-            late_adjustment = late_game_adjustment(af, hf, ot)
-            af += late_adjustment / 2
-            hf += late_adjustment / 2
-            away_boost, home_boost = matchup_boost(base, override) if not fallback else (0., 0.)
-            pace_boost = away_boost + home_boost
-            af += away_boost
-            hf += home_boost
+            late_adjustment = 0.
+            pace_boost = 0.
+            af, hf = clamp_scores(af, hf)
             four = af + hf
             simple = base["efficiency_cross_check"]
             ensemble = FOUR_FACTORS_WEIGHT * four + (1 - FOUR_FACTORS_WEIGHT) * simple
@@ -379,7 +406,7 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             actual = base["actual_total"]
             row = dict(game_id=game_id, tip_et=base["tip_et"], forecast_date_et=str(day),
                        stats_cutoff_utc=cutoff.isoformat(), away=away, home=home, away_actual=base["away_final"],
-                       home_actual=base["home_final"], actual_total=actual, pace=base["pace"],
+                       home_actual=base["home_final"], actual_total=actual, pace=pace,
                        away_b2b=base["away_back_to_back"], home_b2b=base["home_back_to_back"],
                        away_rest_tag=base["away_rest_tag"], home_rest_tag=base["home_rest_tag"],
                        away_heavy_starters=base["away_heavy_starters"], home_heavy_starters=base["home_heavy_starters"],
@@ -425,9 +452,7 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                 row[f"{side}_replacement_status"] = override.get(f"{side}_replacement_status", "Unavailable")
                 row[f"{side}_replacement_detail"] = override.get(f"{side}_replacement_detail", "")
                 # The rested bump is not a B2B effect.
-                row[f"{side}_b2b_offense"] = (
-                    base[f"{side}_fatigue_adjustment"] - .006 * base["pace"]
-                    if base[f"{side}_back_to_back"] else 0.)
+                row[f"{side}_b2b_offense"] = base[f"{side}_fatigue_adjustment"]
                 row[f"{side}_b2b_defense"] = side_results[other][3]
             row["late_game_adjustment"] = late_adjustment
             row["late_game_script"] = ("close" if abs(hf - af) <= 5 else
@@ -443,43 +468,39 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             dk_guard, dk_code, dk_buy_low = over_guardrail(
                 row["dk_log_open"], row["dk_current_or_close"], row["dk_log_buy_down"],
                 four, af, hf, base["pace"], base["away_top_offense"], base["home_top_offense"])
-            if game.get("auto_pregame") and game.get("injury_auto_status") == "UNAVAILABLE":
-                dk_guard, dk_code, dk_buy_low = ("UNAVAILABLE",
-                    "INJURIES_UNAVAILABLE", False)
-            if fallback:
-                dk_guard, dk_code, dk_buy_low = "UNAVAILABLE", "INSUFFICIENT_BOXES", False
-            if blowout_block(row["home_spread"], override):
-                dk_guard, dk_code, dk_buy_low = "BLOCKED", "BLOCKED_BLOWOUT_PACE", False
             row.update(guardrail_status=dk_guard, over_block_code=dk_code, buy_low_over=dk_buy_low)
             fd = number(game, "report_fd_total")
-            row["fd_total"] = fd
-            fd_guard, fd_code, fd_buy_low = over_guardrail(
-                row["dk_log_open"], row["dk_current_or_close"],
-                fd - 3 if fd is not None else None, four, af, hf, base["pace"],
-                base["away_top_offense"], base["home_top_offense"])
-            if game.get("auto_pregame") and game.get("injury_auto_status") == "UNAVAILABLE":
-                fd_guard, fd_code, fd_buy_low = ("UNAVAILABLE",
-                    "INJURIES_UNAVAILABLE", False)
-            if fallback:
-                fd_guard, fd_code, fd_buy_low = "UNAVAILABLE", "INSUFFICIENT_BOXES", False
-            if blowout_block(row["home_spread"], override):
-                fd_guard, fd_code, fd_buy_low = "BLOCKED", "BLOCKED_BLOWOUT_PACE", False
-            row.update(fd_over_guardrail_status=fd_guard, fd_over_block_code=fd_code,
-                       fd_buy_low_over=fd_buy_low)
-            if game.get("auto_pregame") and game.get("injury_auto_status") == "UNAVAILABLE":
-                row["under_guardrail_status"] = "UNAVAILABLE"
-                row["fd_under_block_code"] = "INJURIES_UNAVAILABLE"
-            elif fallback:
-                row["under_guardrail_status"] = "UNAVAILABLE"
-                row["fd_under_block_code"] = "INSUFFICIENT_BOXES"
-            else:
-                row["fd_under_block_code"] = ("UNDER_GUARDRAIL" if row["under_guardrail_status"] == "BLOCKED"
-                                               else "MARKET_UNAVAILABLE" if row["under_guardrail_status"] == "UNAVAILABLE"
-                                               else "")
+            dk = number(game, "dk_api_current")
+            if dk is None:
+                dk = number(game, "dk_pregame_current")
+            def quoted_sides(prefix, line):
+                if line is None:
+                    return 0
+                return sum(number(game, f"{prefix}_api_alt_{side}_line") == line + offset
+                           and number(game, f"{prefix}_api_alt_{side}_price") is not None
+                           for side, offset in (("over", -3), ("under", 3)))
+            book = ("dk" if dk is not None and
+                    (fd is None or quoted_sides("dk", dk) > quoted_sides("fd", fd)) else "fd")
+            current = fd if fd is not None else dk
+            opening = (number(game, "fd_tracked_open") if book == "fd"
+                       else number(game, "dk_pregame_open"))
+            if opening is None:
+                opening = number(game, f"{book}_first_observed")
+            final_total = market_projection(four, current, opening)
+            final_away, final_home = clamp_scores(af + (final_total - four) / 2,
+                                                  hf + (final_total - four) / 2)
+            final_total = final_away + final_home
+            row.update(fd_total=current, market_book=book, model_total=four,
+                       market_blend_total=final_total,
+                       four_factors_away=round(final_away, 3), four_factors_home=round(final_home, 3),
+                       four_factors=round(final_total, 3),
+                       fd_over_guardrail_status="PASS" if current is not None else "UNAVAILABLE",
+                       fd_over_block_code="", fd_under_block_code="", fd_buy_low_over=False,
+                       under_guardrail_status="PASS" if current is not None else "UNAVAILABLE")
             row["pace_matchup_boost"] = pace_boost
             for field in ("fd_tracked_open", "fd_tracked_open_over_price", "fd_tracked_open_under_price", "fd_tracked_open_source"):
                 row[field] = game.get(field)
-            row["fd_market_source"] = ("The Odds API" if game.get("fd_api_current") is not None else "Odds & Markets") if fd is not None else None
+            row["fd_market_source"] = ("FanDuel" if book == "fd" else "DraftKings") if current is not None else None
             for prefix in ("dk", "fd"):
                 for field in ("api_current", "api_over_price", "api_under_price", "api_observed_utc",
                               "first_observed", "first_over_price", "first_under_price", "first_observed_utc",
@@ -487,13 +508,21 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                               "api_alt_under_line", "api_alt_under_price", "api_alt_under_observed_utc"):
                     row[f"{prefix}_{field}"] = game.get(f"{prefix}_{field}")
             for side, offset, guard in (("over", -3, "fd_over_guardrail_status"), ("under", 3, "under_guardrail_status")):
-                target = fd + offset if fd is not None else None
-                cdf = probability if side == "over" else under_probability
-                primary = cdf(four, target, errors["four_factors"], spread_scale=WIDE_SPREAD)
-                blend = cdf(row["market_blend_total"], target, errors["open_anchored"])
-                edge = (min(four, simple) - target if side == "over" else target - max(four, simple)) if target is not None else None
-                row.update({f"fd_{side}_target": target, f"fd_{side}_probability": primary, f"fd_{side}_blend": blend,
-                            f"fd_{side}_rating": rating(primary, blend, row[guard], edge=edge, under=side == "under")})
+                target = current + offset if current is not None else None
+                price = number(game, f"{book}_api_alt_{side}_price")
+                if number(game, f"{book}_api_alt_{side}_line") != target:
+                    price = None
+                if book == "dk" and side == "over" and price is None and number(quotes.get(game_id, {}), "dk_alt_over_line") == target:
+                    price = number(quotes.get(game_id, {}), "dk_alt_over_price")
+                primary = normal_probability(four, target, side)
+                market_chance = normal_probability(.75 * four + .25 * current if current is not None else None,
+                                                   target, side)
+                win = normal_probability(final_total, target, side)
+                edge = (win - break_even(price)) * 100 if win is not None and price is not None else None
+                row.update({f"fd_{side}_target": target, f"fd_{side}_probability": primary,
+                            f"fd_{side}_blend": market_chance, f"fd_{side}_win_probability": win,
+                            f"fd_{side}_edge": edge, f"fd_{side}_price": price,
+                            f"fd_{side}_rating": rating(win, market_chance, row[guard], edge=edge, under=side == "under")})
             qualifies = select(row["ff_over_buy_down"], row["market_blend_over_buy_down"],
                                row["guardrail_status"], OVER_SCREEN, BLEND_SCREEN)
             row.update(comparison_fields(row, qualifies))
@@ -511,7 +540,13 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
         for game in daily:
             if not game["home_points"]:
                 continue
+            if (any((game["game_id"], side) not in indexed_boxes for side in ("away", "home"))
+                    or not number(game, "possessions")):
+                print(f"Incomplete Four Factors inputs for {game['game_id']}; skipping game history",
+                      file=sys.stderr)
+                continue
             away, home = game["away"], game["home"]
+            box_values = {}
             for side, team, opponent in (("away", away, home), ("home", home, away)):
                 raw = indexed_boxes[game["game_id"], side]
                 finished = instant(raw["final_utc"])
@@ -519,11 +554,35 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                     raise ValueError(f"Invalid final timestamp for {game['game_id']}")
                 latest_final = max(latest_final, finished) if latest_final else finished
                 values, ftm, fta = factors(raw)
+                attempts = number(raw, "three_attempts")
+                three_rate = attempts / int(raw["fga"]) if attempts is not None else league_three
+                if attempts is not None:
+                    three_rates.append(three_rate)
+                box_values[side] = (values, three_rate)
                 history[team, "offense"].append(values)
                 history[opponent, "defense"].append(values)
                 league_observations.append(values)
                 ftm_total += ftm
                 fta_total += fta
+            possessions = number(game, "possessions")
+            period_count = int(game["periods"])
+            game_pace = possessions * 48 / (48 + 5 * (period_count - 4))
+            for side, team, other_side, opponent in (("away", away, "home", home), ("home", home, "away", away)):
+                own, own_three = box_values[side]
+                allowed, allowed_three = box_values[other_side]
+                opponent_profile = profiles.get(opponent, prior)
+                own_rate = 100 * float(game[f"{side}_points"]) / possessions
+                allowed_rate = 100 * float(game[f"{other_side}_points"]) / possessions
+                off = (own[0], own_three, own[3], own[1], own[2])
+                defense = (allowed[0], allowed_three, allowed[3], allowed[1], allowed[2])
+                factors_prior = (league[0], league_three, league[3], league[1], league[2])
+                adjusted_off = tuple(x - (opp - center)
+                                     for x, opp, center in zip(off, opponent_profile[8:13], factors_prior))
+                adjusted_def = tuple(x - (opp - center)
+                                     for x, opp, center in zip(defense, opponent_profile[3:8], factors_prior))
+                team_profiles[team].append((own_rate - (opponent_profile[1] - prior[1]),
+                                            allowed_rate - (opponent_profile[0] - prior[0]),
+                                            game_pace, *adjusted_off, *adjusted_def))
             league_points += int(game["away_points"]) + int(game["home_points"])
             league_possessions += 2 * float(game["possessions"])
             ot_history.append(number(game, "ot_points") or 0)
@@ -752,7 +811,13 @@ def main():
     if args.holdout_market:
         use_holdout_market(games, args.benchmark_end, args.holdout_market)
     if args.extract_from:
-        write_csv(args.boxes, extract_boxes(games, args.extract_from))
+        extracted = extract_boxes(games, args.extract_from)
+        if extracted:
+            write_csv(args.boxes, extracted)
+        else:
+            with Path(args.boxes).open("w", newline="", encoding="utf-8") as handle:
+                csv.writer(handle).writerow(("game_id", "side", "final_utc", "fgm", "fga",
+                                             "threes", "three_attempts", "ftm", "fta", "orb", "opp_drb", "tov"))
     boxes = read_csv(args.boxes)
     slate = {r["game_id"]: r for r in read_csv(args.slate)} if args.slate else {}
     manual_quotes = read_alt_quotes(args.dk_alt_quotes, games) if args.dk_alt_quotes else {}
@@ -770,37 +835,41 @@ def main():
             parser.error("--auto-pregame requires --log-date")
         allow_new_picks = False
         if args.log_date == datetime.now(ET).date():
-            auto_slate, auto_quotes, allow_new_picks = load_live_inputs(games, args.pregame_cache, args.log_date)
-            slate = auto_slate | slate
-            quotes = auto_quotes | quotes
+            for offset in range(4):
+                auto_slate, auto_quotes, in_window = load_live_inputs(
+                    games, args.pregame_cache, args.log_date + timedelta(days=offset))
+                slate = auto_slate | slate
+                quotes = auto_quotes | quotes
+                if offset == 0:
+                    allow_new_picks = in_window
     if args.fanduel_report:
         if args.log_date is None:
             parser.error("--fanduel-report requires --log-date")
-        fd_opening = {}
-        totals = fanduel_totals(games, args.log_date, opening_quotes=fd_opening)
-        for game in games:
-            game["report_fd_total"] = totals.get(game["game_id"])
-            game.update(fd_opening.get(game["game_id"], {}))
+        for offset in range(4):
+            fd_opening = {}
+            totals = fanduel_totals(games, args.log_date + timedelta(days=offset), opening_quotes=fd_opening)
+            for game in games:
+                if game["game_id"] in totals:
+                    game["report_fd_total"] = totals[game["game_id"]]
+                game.update(fd_opening.get(game["game_id"], {}))
     if args.odds_api and args.log_date == datetime.now(ET).date():
         if previous_odds.get("date") == args.log_date.isoformat():
             odds_state = previous_odds["games"]
-        if any(not game["home_points"] and instant(game["tip_utc"]) > datetime.now(ET)
-               and instant(game["tip_utc"]).astimezone(ET).date() == args.log_date for game in games):
-            restore_verified_openers(games, odds_state, args.log_date, args.prior_dk_reports)
-            matched_odds = apply_main(games, client.totals(args.log_date), args.log_date, odds_state)
+        for offset in range(4):
+            day = args.log_date + timedelta(days=offset)
+            if not any(not game["home_points"] and instant(game["tip_utc"]) > datetime.now(ET)
+                       and instant(game["tip_utc"]).astimezone(ET).date() == day for game in games):
+                continue
+            restore_verified_openers(games, odds_state, day, args.prior_dk_reports)
+            matched_odds.update(apply_main(games, client.totals(day), day, odds_state))
             for key, (game, _) in matched_odds.items():
                 if (key not in manual_quotes and key in quotes and game.get("dk_api_current") is not None
                         and number(quotes[key], "dk_alt_over_line") != game["dk_api_current"] - 3):
                     quotes.pop(key)
     rows = evaluate(games, boxes, slate, args.benchmark_end, quotes=quotes, rolling_calibration=args.rolling_calibration,
                     workload=heavy_starters(games, args.pregame_cache))
-    if args.odds_api and args.auto_pregame and allow_new_picks and matched_odds:
-        candidates = [
-            r["game_id"] for r in rows if r["game_id"] in matched_odds
-            and (r["roi_qualifies"] or r["under_paper_qualifies"]
-                 or select(r["fd_over_probability"], r["fd_over_blend"], r["fd_over_guardrail_status"], OVER_SCREEN, BLEND_SCREEN)
-                 or select(r["fd_under_probability"], r["fd_under_blend"], r["under_guardrail_status"], OVER_SCREEN, BLEND_SCREEN))
-        ]
+    if args.odds_api and args.auto_pregame and matched_odds:
+        candidates = [r["game_id"] for r in rows if r["game_id"] in matched_odds]
         if candidates and client.can_spend():
             auto_api_quotes = apply_alternates(client, matched_odds, candidates)
             quotes = quotes | auto_api_quotes | manual_quotes

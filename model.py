@@ -6,7 +6,7 @@ from datetime import date, datetime
 import json
 from math import floor, sqrt
 from pathlib import Path
-from statistics import mean
+from statistics import mean, NormalDist
 from zoneinfo import ZoneInfo
 
 from collect import write_csv
@@ -42,7 +42,7 @@ def grade(actual, threshold):
     return "W" if actual > threshold else "L" if actual < threshold else "P"
 
 
-HOME_B2B_PENALTY, ROAD_B2B_PENALTY = -2.0, -3.0
+HOME_B2B_PENALTY, ROAD_B2B_PENALTY = -0.8, -1.8
 RESTED_BUMP = 1.0
 HEAVY_STARTER_PENALTY = -1.5
 HEAVY_STARTER_MINUTES, HEAVY_STARTER_COUNT = 36, 2
@@ -60,20 +60,9 @@ def rest_tag(days, road):
 
 
 def fatigue(away_days, home_days, away_heavy=0, home_heavy=0):
-    """Per-side point adjustments for rest, travel and prior-night starter workload."""
-    away = home = 0.0
-    if away_days == 0:
-        away += ROAD_B2B_PENALTY
-        if away_heavy >= HEAVY_STARTER_COUNT:
-            away += HEAVY_STARTER_PENALTY
-    if home_days == 0:
-        home += HOME_B2B_PENALTY
-        if home_heavy >= HEAVY_STARTER_COUNT:
-            home += HEAVY_STARTER_PENALTY
-    if away_days is not None and home_days is not None and min(away_days, home_days) >= 2:
-        away += RESTED_BUMP / 2
-        home += RESTED_BUMP / 2
-    return away, home
+    """Offensive point adjustments for the venue-specific back-to-back."""
+    return (ROAD_B2B_PENALTY if away_days == 0 else 0.,
+            HOME_B2B_PENALTY if home_days == 0 else 0.)
 
 
 def forecast(game, history, baseline, injury, include_baseline_sides=False, workload=None):
@@ -97,8 +86,8 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False, work
     # Scenario inputs are net scoring effects, in points, from documented pregame review.
     home_adjust = number(injury, "home_points_adj") or 0
     away_adjust = number(injury, "away_points_adj") or 0
-    cross_home = (home_off + away_def)/2 + home_shift + home_adjust + home_fatigue - .6 * home_b2b
-    cross_away = (away_off + home_def)/2 - home_shift + away_adjust + away_fatigue - .6 * away_b2b
+    cross_home = (home_off + away_def)/2 + home_shift + home_adjust + home_fatigue + 1.5 * away_b2b
+    cross_away = (away_off + home_def)/2 - home_shift + away_adjust + away_fatigue + .8 * home_b2b
 
     def box_profile(rows):
         box = [r for r in rows if r["pace"] is not None][-20:]
@@ -139,8 +128,8 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False, work
     if min(home_n, away_n) >= 5:
         home_eff = league_eff + .75 * (home_o - league_eff + away_d - league_eff)
         away_eff = league_eff + .75 * (away_o - league_eff + home_d - league_eff)
-        home = pace*home_eff/100 + home_shift + home_adjust + home_fatigue - .6*home_b2b + league_ot/2
-        away = pace*away_eff/100 - home_shift + away_adjust + away_fatigue - .6*away_b2b + league_ot/2
+        home = pace*home_eff/100 + home_shift + home_adjust + home_fatigue + 1.5*away_b2b + league_ot/2
+        away = pace*away_eff/100 - home_shift + away_adjust + away_fatigue + .8*home_b2b + league_ot/2
         variant = "Pace × efficiency"
     else:
         home, away = cross_home, cross_away
@@ -175,25 +164,18 @@ def odds_fields(game, projection, line, actual):
     target = None if main is None else main - 3
     lower = None if target is None else floor(target - .5) + .5
     upper = None if target is None else lower + (target != lower)
-    edge = min(projection["model_total"], projection["efficiency_cross_check"]) - alt if alt is not None else None
+    price = number(line, "fanduel_alt_price")
+    edge = None
     status, reason = "PASS", "FanDuel main total and verified alternate required"
-    if edge is not None and main is not None:
-        if projection["variant"] != "Pace × efficiency":
-            reason = "Fewer than five prior box scores for at least one team"
-        elif projection["injury_review"] not in ("Clear", "Adjusted"):
-            reason = "Material player availability review pending"
-        elif alt > upper:
-            reason = "Verified alternate above the nearest upper half-point"
-        elif edge >= 5:
-            status, reason = "PLAY", "Both forecasts at least five points above verified alternate"
-        elif edge >= 3:
-            status, reason = "STRONG LEAN", "Both forecasts at least three points above verified alternate"
-        elif edge >= 0 or max(projection["model_total"], projection["efficiency_cross_check"]) - alt >= 3:
-            status, reason = "LEAN", "Marginal edge or forecast disagreement"
-        else:
-            reason = "Insufficient projection edge"
-        if projection["mismatch_flag"] and status == "PLAY":
-            status, reason = "STRONG LEAN", "Projected 10+ point margin caps rating"
+    if main is not None and alt == target and price is not None and abs(price) >= 100:
+        win = 1 - NormalDist(projection["model_total"], 12).cdf(alt)
+        implied = (abs(price) if price < 0 else 100) / (abs(price) + 100)
+        edge = 100 * (win - implied)
+        reason = "Below edge or win probability threshold"
+        if edge >= 4.5 and win >= .57:
+            status, reason = "PLAY", "Probability edge and win probability meet top threshold"
+        elif 3 <= edge < 4.5 and win >= .545:
+            status, reason = "STRONG LEAN", "Probability edge and win probability meet lean threshold"
     arc_open, arc_close = (number(game, key) for key in ("archived_open", "archived_close"))
     return dict(archived_book=game["archived_book"], archived_open=arc_open, archived_close=arc_close,
                 archived_close_minus_3=None if arc_close is None else arc_close-3,

@@ -84,6 +84,7 @@ jobs:
               raise SystemExit(f"Select a date between {start} and {today} ET.")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"end={end}", file=output)
+              print(f"collect_end={end + timedelta(days=3) if end == today else end}", file=output)
               print(f"refresh={max(start, end - timedelta(days=2))}", file=output)
           PY
 
@@ -99,11 +100,12 @@ jobs:
         if: steps.gate.outputs.refresh == 'true'
         env:
           NBA_END: ${{ steps.dates.outputs.end }}
+          NBA_COLLECT_END: ${{ steps.dates.outputs.collect_end }}
           NBA_REFRESH: ${{ steps.dates.outputs.refresh }}
         run: |
           mkdir -p nba-output
           python3 collect.py --season "$NBA_SEASON" --start "$NBA_START" \
-            --end "$NBA_END" --refresh-from "$NBA_REFRESH" --output nba-output/games.csv
+            --end "$NBA_COLLECT_END" --refresh-from "$NBA_REFRESH" --output nba-output/games.csv
 
       - name: Forecast and grade game totals
         if: steps.gate.outputs.refresh == 'true'

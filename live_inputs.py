@@ -72,27 +72,52 @@ def parse_team_statistics(payload):
     }
     for key, names in aliases.items():
         metrics[key] = next((flat[name] for name in names if name in flat), None)
+    if metrics["pace"] is None or not 85 <= metrics["pace"] <= 115:
+        metrics["pace"] = DEFAULT_TEAM_PACE
+    if metrics["drtg"] is None or not 90 <= metrics["drtg"] <= 140:
+        metrics["drtg"] = DEFAULT_TEAM_DRTG
     visit(payload)
 
     def player_value(stats, *names):
         return next((stats[name] for name in names if name in stats), None)
 
+    def per_game(stats, games, averaged, total):
+        value = player_value(stats, *averaged)
+        if value is not None:
+            return value
+        value = player_value(stats, total)
+        return value / games if value is not None and games and games > 0 else 0.
+
     normalized = {}
     for player_id, stats in players.items():
-        minutes = player_value(stats, "avgminutes", "avgminutespergame", "minutespergame", "minutes")
+        games_played = player_value(stats, "gamesplayed", "games")
+        minutes = player_value(stats, "avgminutes", "avgminutespergame", "minutespergame")
+        if minutes is None:
+            total_minutes = player_value(stats, "minutes")
+            minutes = total_minutes / games_played if total_minutes is not None and games_played and games_played > 0 else None
+        if minutes is not None and not 0 <= minutes <= 48:
+            minutes = None
         points = player_value(stats, "avgpoints", "avgpointspergame", "pointspergame", "points")
         pts36 = player_value(stats, "pts36", "pointsper36", "pointsper36minutes")
-        if pts36 is None and points is not None and minutes and minutes > 0:
-            pts36 = points * 36 / minutes
+        if pts36 is None:
+            avg_points = player_value(stats, "avgpoints", "avgpointspergame", "pointspergame")
+            if avg_points is not None and minutes and minutes > 0:
+                pts36 = avg_points * 36 / minutes
+            elif points is not None:
+                total_minutes = player_value(stats, "minutes")
+                if total_minutes and total_minutes > 0:
+                    pts36 = points * 36 / total_minutes
+        drtg = player_value(stats, "defensiverating", "drtg")
         normalized[player_id] = dict(
-            pts36=pts36 if pts36 is not None else DEFAULT_PLAYER_PTS36,
+            pts36=max(5., min(42., pts36)) if pts36 is not None else DEFAULT_PLAYER_PTS36,
             mpg=minutes if minutes is not None else 0.,
-            drtg=player_value(stats, "defensiverating", "drtg") or DEFAULT_PLAYER_DRTG,
-            rebounds=player_value(stats, "avgrebounds", "reboundspergame", "rebounds") or 0.,
-            stocks=(player_value(stats, "avgsteals", "stealspergame", "steals") or 0.)
-                   + (player_value(stats, "avgblocks", "blockspergame", "blocks") or 0.),
+            drtg=max(98., min(126., drtg)) if drtg is not None else DEFAULT_PLAYER_DRTG,
+            rebounds=per_game(stats, games_played, ("avgrebounds", "reboundspergame"), "rebounds"),
+            stocks=per_game(stats, games_played, ("avgsteals", "stealspergame"), "steals")
+                   + per_game(stats, games_played, ("avgblocks", "blockspergame"), "blocks"),
             usage=player_value(stats, "usage", "usagepercentage", "usagepct") or 0.,
-            pace=player_value(stats, "pace", "avgpace", "possessionspergame") or metrics.get("pace") or DEFAULT_TEAM_PACE,
+            pace=(player_value(stats, "pace", "avgpace") if
+                  85 <= (player_value(stats, "pace", "avgpace") or 0) <= 115 else metrics["pace"]),
         )
     metrics["drtg"] = metrics["drtg"] or DEFAULT_TEAM_DRTG
     metrics["pace"] = metrics["pace"] or DEFAULT_TEAM_PACE
@@ -292,6 +317,8 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
                                                   if r["homeAway"] == side)), {})
         team_drtg = live_team.get("drtg", DEFAULT_TEAM_DRTG)
         team_pace = live_team.get("pace", DEFAULT_TEAM_PACE)
+        if not 85 <= team_pace <= 115:
+            team_pace = DEFAULT_TEAM_PACE
         for player_id, player in live_team.get("players", {}).items():
             mpg = player.get("mpg") or 0
             rate = rates.get(player_id, (0, 0, 0))
@@ -306,19 +333,19 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
                 replacement_totals[team, player_id] = [
                     use_pts36 * use_mpg / 36, use_mpg, usage, possessions, previous[4] if len(previous) > 4 else 0,
                     previous[5] if len(previous) > 5 else 1, use_drtg * possessions / 100, possessions,
-                    player.get("rebounds", 0), player.get("stocks", 0), player.get("pace", team_pace),
+                    player.get("rebounds", 0), player.get("stocks", 0), player.get("pace", team_pace) * possessions,
                 ]
         unavailable = {pid for (s, pid), (_, item) in latest.items()
-                       if s == side and str(item.get("status", "")).strip().title() in {"Out", "Doubtful"}}
+                       if s == side and str(item.get("status", "")).strip().title() == "Out"}
         questionable = {pid for (s, pid), (_, item) in latest.items()
-                        if s == side and str(item.get("status", "")).strip().title() == "Questionable"}
+                        if s == side and str(item.get("status", "")).strip().title() in {"Questionable", "Doubtful"}}
         for player_id in unavailable | questionable:
             if player_id not in rates:
                 rates[player_id] = (DEFAULT_PLAYER_PTS36 * 24 / 36, 24., 0)
                 possessions = max(team_pace, 1) * 24 / 48
                 replacement_totals[team, player_id] = [
                     DEFAULT_PLAYER_PTS36 * 24 / 36, 24., 0., possessions, 0., 1.,
-                    DEFAULT_PLAYER_DRTG * possessions / 100, possessions, 0., 0., team_pace,
+                    DEFAULT_PLAYER_DRTG * possessions / 100, possessions, 0., 0., team_pace * possessions,
                 ]
         entries = {pid: values for (abbr, pid), values in replacement_totals.items() if abbr == team}
         rotation = [pid for pid in entries if pid in rates and rates[pid][1] >= 24 and entries[pid][3] > 0]
@@ -329,7 +356,7 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
         for pid in questionable:
             if pid in rates and rates[pid][1] >= 24:
                 item = latest[side, pid][1]
-                notes.append(f"{side} {item['athlete'].get('displayName', pid)}: Questionable, {rates[pid][1]:.1f} MPG")
+                notes.append(f"{side} {item['athlete'].get('displayName', pid)}: {item['status']}, {rates[pid][1]:.1f} MPG")
         team_history = recent.get(teams[side], [])
         played = team_history[-1][0] - team_history[-1][1] if team_history and team_history[-1] else set()
         live_player_ids = set(live_team.get("players", {}))
@@ -349,7 +376,7 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
                 status = "Unavailable"
                 continue
             minutes = rates[pid][1]
-            if minutes < 24:
+            if minutes < 22:
                 notes.append(f"{side} {label}: {item['status']}, {minutes:.1f} MPG")
                 status_name = str(item.get("status", "")).title()
                 if minutes >= 22:
@@ -362,9 +389,13 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
                 absent_names.setdefault(str(item.get("status", "")).title(), []).append(
                     dict(name=label, mpg=minutes, status=str(item.get("status", "")).title()))
             missing = entries.get(pid)
+            if missing is None:
+                possessions = team_pace * minutes / 48
+                missing = [rates[pid][0], minutes, 0., possessions, 0., 1.,
+                           DEFAULT_PLAYER_DRTG * possessions / 100, possessions, 0., 0.,
+                           team_pace * possessions]
             usable = [p for p in candidates if capacity[p] > 0 and len(entries[p]) >= 8 and entries[p][7] > 0]
-            if (not missing or len(missing) < 8 or not missing[1] or not missing[7]
-                    or sum(capacity[p] for p in usable) < minutes):
+            if not missing or len(missing) < 8 or not missing[1] or not missing[7]:
                 notes.append(f"{side} {label}: {item['status']}, replacement rates or minutes unavailable")
                 status = "Unavailable"
                 continue
@@ -381,22 +412,30 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
                                      if len(replacement) > 7 and replacement[7] else team_drtg)
                 missing_drtg = (100 * missing[6] / missing[7]
                                 if len(missing) > 7 and missing[7] else DEFAULT_TEAM_DRTG)
-                defense[side] += (replacement_drtg - missing_drtg) * assigned / 48 / 10
-                replacement_pace = replacement[10] if len(replacement) > 10 else team_pace
+                if missing_drtg < team_drtg or (len(missing) > 9 and missing[9] >= 1.5):
+                    defense[side] += max(0., replacement_drtg - missing_drtg) * assigned / 48 / 5
+                replacement_pace = replacement[10] / replacement[7] if len(replacement) > 10 else team_pace
+                if not 85 <= replacement_pace <= 115:
+                    replacement_pace = team_pace
                 pace_adjustments[side] += (replacement_pace - team_pace) * assigned / 48
                 if left <= 0:
                     break
+            if left > 0:
+                offset += DEFAULT_PLAYER_PTS36 / 36 * left
+                missing_drtg = 100 * missing[6] / missing[7]
+                if missing_drtg < team_drtg or (len(missing) > 9 and missing[9] >= 1.5):
+                    defense[side] += max(0., DEFAULT_PLAYER_DRTG - missing_drtg) * left / 48 / 5
             offset += .25 * lost
             if status != "Unavailable":
                 status = "Applied"
             notes.append(f"{side} {label}: {item['status']}, {minutes:.1f} MPG, PTS/36 {missing[0] * 36 / missing[1]:.1f}, estimated DRtg {100 * missing[6] / missing[7]:.1f}")
         adjustments[side] = gross + offset
         if defense[side] > 0:
-            defense[side] = min(4.0, max(1.5, defense[side]))
-        defense_points = defense[side] * team_pace / 100
+            defense[side] = min(4.5, max(1.5, defense[side]))
+        defense_points = defense[side]
         replacement_fields.update({f"{side}_injury_gross": gross, f"{side}_replacement_offset": offset,
                                    f"{side}_replacement_status": status,
-                                   f"{side}_replacement_detail": f"estimated defensive rating impact {defense[side]:+.2f} per 100 possessions",
+                                   f"{side}_replacement_detail": f"estimated opponent scoring impact {defense[side]:+.2f} points",
                                    f"{side}_defense_adj_per100": defense[side],
                                    f"{side}_defense_collapse_points": defense_points,
                                    f"{side}_pace_adjustment": pace_adjustments[side],
