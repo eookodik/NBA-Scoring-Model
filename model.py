@@ -122,11 +122,20 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False, work
         sorted(qualified.items(), key=lambda item: (-item[1][2], item[0])), 1)}
     pace_rank = {team: rank for rank, (team, _) in enumerate(
         sorted(qualified.items(), key=lambda item: (-item[1][3], item[0])), 1)}
-    pace = (home_pace + away_pace)/2
-    home_adjust += (number(injury, "away_defense_adj_per100") or 0) * pace / 100
-    away_adjust += (number(injury, "home_defense_adj_per100") or 0) * pace / 100
-    cross_home += (number(injury, "away_defense_adj_per100") or 0) * pace / 100
-    cross_away += (number(injury, "home_defense_adj_per100") or 0) * pace / 100
+    pace = (home_pace + away_pace)/2 + (
+        (number(injury, "home_pace_adjustment") or 0)
+        + (number(injury, "away_pace_adjustment") or 0)
+    ) / 2
+    away_defense_impact = number(injury, "away_defense_collapse_points")
+    if away_defense_impact is None:
+        away_defense_impact = (number(injury, "away_defense_adj_per100") or 0) * pace / 100
+    home_defense_impact = number(injury, "home_defense_collapse_points")
+    if home_defense_impact is None:
+        home_defense_impact = (number(injury, "home_defense_adj_per100") or 0) * pace / 100
+    home_adjust += away_defense_impact
+    away_adjust += home_defense_impact
+    cross_home += away_defense_impact
+    cross_away += home_defense_impact
     if min(home_n, away_n) >= 5:
         home_eff = league_eff + .75 * (home_o - league_eff + away_d - league_eff)
         away_eff = league_eff + .75 * (away_o - league_eff + home_d - league_eff)

@@ -415,6 +415,10 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             row["home_spread"] = number(game, "home_spread")
             row["away_creator_status"] = override.get("away_creator_status", "Unknown")
             row["home_creator_status"] = override.get("home_creator_status", "Unknown")
+            for side in ("away", "home"):
+                for field in ("defense_collapse_points", "pace_adjustment", "team_drtg", "team_pace",
+                              "out_players", "doubtful_players", "bench_out_count", "bench_doubtful_count"):
+                    row[f"{side}_{field}"] = override.get(f"{side}_{field}")
             for side, other in (("away", "home"), ("home", "away")):
                 row[f"{side}_replacement_offset"] = number(override, f"{side}_replacement_offset")
                 row[f"{side}_injury_gross"] = number(override, f"{side}_injury_gross")
@@ -439,9 +443,9 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             dk_guard, dk_code, dk_buy_low = over_guardrail(
                 row["dk_log_open"], row["dk_current_or_close"], row["dk_log_buy_down"],
                 four, af, hf, base["pace"], base["away_top_offense"], base["home_top_offense"])
-            if game.get("auto_pregame") and game.get("injury_auto_status") != "ESPN_REVIEWED":
+            if game.get("auto_pregame") and game.get("injury_auto_status") == "UNAVAILABLE":
                 dk_guard, dk_code, dk_buy_low = ("UNAVAILABLE",
-                    "INJURY_RATES_INCOMPLETE" if game.get("injury_auto_status") == "INCOMPLETE" else "INJURIES_UNAVAILABLE", False)
+                    "INJURIES_UNAVAILABLE", False)
             if fallback:
                 dk_guard, dk_code, dk_buy_low = "UNAVAILABLE", "INSUFFICIENT_BOXES", False
             if blowout_block(row["home_spread"], override):
@@ -453,19 +457,18 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                 row["dk_log_open"], row["dk_current_or_close"],
                 fd - 3 if fd is not None else None, four, af, hf, base["pace"],
                 base["away_top_offense"], base["home_top_offense"])
-            if game.get("auto_pregame") and game.get("injury_auto_status") != "ESPN_REVIEWED":
+            if game.get("auto_pregame") and game.get("injury_auto_status") == "UNAVAILABLE":
                 fd_guard, fd_code, fd_buy_low = ("UNAVAILABLE",
-                    "INJURY_RATES_INCOMPLETE" if game.get("injury_auto_status") == "INCOMPLETE" else "INJURIES_UNAVAILABLE", False)
+                    "INJURIES_UNAVAILABLE", False)
             if fallback:
                 fd_guard, fd_code, fd_buy_low = "UNAVAILABLE", "INSUFFICIENT_BOXES", False
             if blowout_block(row["home_spread"], override):
                 fd_guard, fd_code, fd_buy_low = "BLOCKED", "BLOCKED_BLOWOUT_PACE", False
             row.update(fd_over_guardrail_status=fd_guard, fd_over_block_code=fd_code,
                        fd_buy_low_over=fd_buy_low)
-            if game.get("auto_pregame") and game.get("injury_auto_status") != "ESPN_REVIEWED":
+            if game.get("auto_pregame") and game.get("injury_auto_status") == "UNAVAILABLE":
                 row["under_guardrail_status"] = "UNAVAILABLE"
-                row["fd_under_block_code"] = ("INJURY_RATES_INCOMPLETE" if game.get("injury_auto_status") == "INCOMPLETE"
-                                               else "INJURIES_UNAVAILABLE")
+                row["fd_under_block_code"] = "INJURIES_UNAVAILABLE"
             elif fallback:
                 row["under_guardrail_status"] = "UNAVAILABLE"
                 row["fd_under_block_code"] = "INSUFFICIENT_BOXES"
