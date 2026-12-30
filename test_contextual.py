@@ -206,7 +206,7 @@ class ContextTests(unittest.TestCase):
             self.assertIn("## Today's Over Totals", text)
             self.assertNotIn("## Today's Under Totals", text)
             self.assertIn("## Upcoming NBA Slate (Next 72 Hours)", text)
-            self.assertIn("| Time | Matchup | Proj | Pick / Odds | Win % | Edge | Decision | Reason |", text)
+            self.assertIn("| Time | Matchup | Proj | Pick/Odds | FF% | Mkt% | Win% | Edge | Decision | Reason |", text)
 
     def test_net_replacement_enters_forecast(self):
         games, boxes = read_csv("ppp_games.csv"), read_csv("ppp_boxes.csv")

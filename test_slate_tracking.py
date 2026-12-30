@@ -157,7 +157,7 @@ class SlateTrackingTests(unittest.TestCase):
             self.assertGreater(text.index("Lakers @ Celtics"), text.index("Upcoming NBA Slate"))
             self.assertEqual(text.count("Lakers @ Celtics"), 1)
             self.assertNotIn("Under", text)
-            self.assertTrue(all(line.count("|") == 9 for line in text.splitlines()
+            self.assertTrue(all(line.count("|") == 11 for line in text.splitlines()
                                 if " @ " in line and line.startswith("|")))
 
     def test_post_tip_missing_snapshot_is_logged_as_ungradable_pass(self):
@@ -186,9 +186,8 @@ class SlateTrackingTests(unittest.TestCase):
                         generated=datetime(2026, 12, 10, 12, tzinfo=ET))
             line = next(line for line in path.read_text().splitlines() if "Warriors @ Knicks" in line)
             cells = [cell.strip() for cell in line.strip("|").split("|")]
-            self.assertEqual(cells[2:7], ["225.0", "Over 217 / -142", "62.0%", "+5.0", "STRONG LEAN (74.2)"])
-            self.assertEqual(cells[7], "Anchor OUT")
-            self.assertLessEqual(len(cells[7].split()), 6)
+            self.assertEqual(cells[2:9], ["225.0", "Over 217 / -142", "76.0%", "62.0%", "62.0%", "+5.0", "STRONG LEAN (74.2)"])
+            self.assertLessEqual(len(cells[9].split()), 10)
 
     def test_under_qualified_and_separate_probabilities(self):
         from slate_tracking import decisions
@@ -219,12 +218,12 @@ class SlateTrackingTests(unittest.TestCase):
         reason = compact_reason(dict(model_total=235, fd_total=225, pace=102, league_pace=100,
                                      home_defense_collapse_points=2, market_move=-1,
                                      fd_over_price=-145, injury_source="ESPN"), side="over")
-        self.assertIn("Four Factors matchup", reason)
-        self.assertIn("anchor defender OUT", reason)
-        self.assertIn("downward steam", reason)
-        self.assertIn("higher vig", reason)
+        self.assertIn("fast pace", reason)
+        self.assertIn("def out", reason)
+        self.assertIn("line steam down", reason)
+        self.assertIn("high vig", reason)
         self.assertNotIn("-145", reason)
-        self.assertLessEqual(len(reason), 176)
+        self.assertLessEqual(len(reason.split()), 10)
 
 
 if __name__ == "__main__":
