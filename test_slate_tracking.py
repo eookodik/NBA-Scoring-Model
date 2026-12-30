@@ -152,10 +152,12 @@ class SlateTrackingTests(unittest.TestCase):
             write_slate(report, [future, final, changed], day,
                         generated=datetime(2026, 12, 10, 20, tzinfo=ET), history=history)
             text = report.read_text()
-            self.assertEqual(text.count("Warriors @ Knicks"), 2)
+            self.assertEqual(text.count("Warriors @ Knicks"), 1)
             self.assertNotIn("Warriors @ Celtics", text)
             self.assertGreater(text.index("Lakers @ Celtics"), text.index("Upcoming NBA Slate"))
-            self.assertTrue(all(line.count("|") == 14 for line in text.splitlines()
+            self.assertEqual(text.count("Lakers @ Celtics"), 1)
+            self.assertNotIn("Under", text)
+            self.assertTrue(all(line.count("|") == 9 for line in text.splitlines()
                                 if " @ " in line and line.startswith("|")))
 
     def test_post_tip_missing_snapshot_is_logged_as_ungradable_pass(self):
@@ -170,7 +172,23 @@ class SlateTrackingTests(unittest.TestCase):
             self.assertEqual(len(json.loads((Path(tmp) / "daily_slate.json").read_text())), 2)
             path = Path(tmp) / "README.md"
             write_slate(path, [row], date(2026, 12, 10), history=history)
-            self.assertEqual(path.read_text().count("No pre-tip snapshot"), 2)
+            self.assertEqual(path.read_text().count("No pre-tip"), 1)
+
+    def test_dashboard_renders_frozen_blended_probability_and_compact_reasons(self):
+        row = self.row()
+        row.update(fd_over_rating="STRONG LEAN", fd_over_composite=74.2,
+                   fd_over_probability=.76, fd_over_blend=.62, fd_over_win_probability=.62,
+                   fd_over_price=-142, model_total=230, pace=102, league_pace=100,
+                   home_defense_collapse_points=2, away_injury_gross=-1, injury_source="ESPN")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "README.md"
+            write_slate(path, [row], date(2026, 12, 10),
+                        generated=datetime(2026, 12, 10, 12, tzinfo=ET))
+            line = next(line for line in path.read_text().splitlines() if "Warriors @ Knicks" in line)
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            self.assertEqual(cells[2:7], ["225.0", "Over 217 / -142", "62.0%", "+5.0", "STRONG LEAN (74.2)"])
+            self.assertEqual(cells[7], "Anchor OUT")
+            self.assertLessEqual(len(cells[7].split()), 6)
 
     def test_under_qualified_and_separate_probabilities(self):
         from slate_tracking import decisions
