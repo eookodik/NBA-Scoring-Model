@@ -13,7 +13,7 @@ import sys
 from collect import write_csv
 from live_inputs import heavy_starters, load_live_inputs
 from odds_api import OddsClient, apply_alternates, apply_main, restore_verified_openers
-from slate_report import fanduel_totals, rating, write_slate
+from slate_report import composite_score, fanduel_totals, rating, write_slate
 from model import ET, grade, instant, number, read_csv, run
 from roi import (ALT_DEFAULT, compare, comparison_fields, historical_comparison, markdown_table,
                  paper_hit_rates, paper_markdown, save_live, select)
@@ -76,15 +76,13 @@ def factors(row):
 
 
 def shrunk_profile(observations, league):
-    recent = list(reversed(observations[-10:]))
+    recent = list(reversed(observations[-7:]))
     weights = [.5 ** (lag / 3) for lag in range(len(recent))]
     profile = []
     for index, prior in enumerate(league):
         season = (sum(row[index] for row in observations) + 6 * prior) / (len(observations) + 6)
         ewma = (sum(w * row[index] for w, row in zip(weights, recent)) + 2 * prior) / (sum(weights) + 2)
-        last_five = observations[-5:]
-        momentum = (sum(row[index] for row in last_five) + 2 * prior) / (len(last_five) + 2)
-        profile.append(.45 * season + .35 * ewma + .20 * momentum)
+        profile.append(.60 * season + .40 * ewma)
     return profile
 
 
@@ -100,17 +98,24 @@ def clamp_scores(away, home):
     return away, home
 
 
-def normal_probability(projection, target, side):
+def normal_probability(projection, target, side, spread=12):
     if projection is None or target is None:
         return None
-    over = 1 - NormalDist(projection, 12).cdf(target)
+    over = 1 - NormalDist(projection, spread).cdf(target)
     return over if side == "over" else 1 - over
 
 
 def market_projection(model_total, current, opening):
     if current is None:
         return model_total
-    return .75 * model_total + .25 * current + .35 * (current - opening if opening is not None else 0)
+    return .75 * current + .25 * model_total
+
+
+def scoring_spread(errors):
+    """Shrink the observed residual variance toward the 12-point league prior."""
+    n = len(errors)
+    variance = stdev(errors) ** 2 if n >= 2 else 12 ** 2
+    return sqrt((n * variance + 30 * 12 ** 2) / (n + 30))
 
 
 def factor_ppp(profile, ft_pct):
@@ -444,8 +449,22 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
             row["home_creator_status"] = override.get("home_creator_status", "Unknown")
             for side in ("away", "home"):
                 for field in ("defense_collapse_points", "pace_adjustment", "team_drtg", "team_pace",
-                              "out_players", "doubtful_players", "bench_out_count", "bench_doubtful_count"):
+                              "out_players", "doubtful_players", "questionable_players",
+                              "bench_out_count", "bench_doubtful_count"):
                     row[f"{side}_{field}"] = override.get(f"{side}_{field}")
+                if str(override.get(f"{side}_defense_collapse_verified")).lower() not in {"true", "1"}:
+                    row[f"{side}_defense_collapse_points"] = 0
+            def uncertain_players(team_side, status):
+                players = override.get(f"{team_side}_{status}_players") or []
+                return json.loads(players) if isinstance(players, str) else players
+
+            for team_side in ("away", "home"):
+                for status in ("doubtful", "questionable"):
+                    row[f"{team_side}_{status}_players"] = uncertain_players(team_side, status)
+            uncertainty = sum(
+                (1. if status == "doubtful" else .5) * min(player["mpg"] / 36, 1)
+                for team_side in ("away", "home") for status in ("doubtful", "questionable")
+                for player in row[f"{team_side}_{status}_players"])
             for side, other in (("away", "home"), ("home", "away")):
                 row[f"{side}_replacement_offset"] = number(override, f"{side}_replacement_offset")
                 row[f"{side}_injury_gross"] = number(override, f"{side}_injury_gross")
@@ -481,17 +500,22 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                            for side, offset in (("over", -3), ("under", 3)))
             book = ("dk" if dk is not None and
                     (fd is None or quoted_sides("dk", dk) > quoted_sides("fd", fd)) else "fd")
-            current = fd if fd is not None else dk
+            current = fd if book == "fd" else dk
             opening = (number(game, "fd_tracked_open") if book == "fd"
                        else number(game, "dk_pregame_open"))
-            if opening is None:
-                opening = number(game, f"{book}_first_observed")
             final_total = market_projection(four, current, opening)
-            final_away, final_home = clamp_scores(af + (final_total - four) / 2,
-                                                  hf + (final_total - four) / 2)
-            final_total = final_away + final_home
+            if current is None:
+                final_away, final_home = af, hf
+            else:
+                # The market split uses the pre-injury margin, so one team's
+                # offensive absence cannot be transferred to its opponent.
+                margin = (af - base["away_adjustment"]) - (hf - base["home_adjustment"])
+                final_away = .25 * af + .75 * (current + margin) / 2
+                final_home = .25 * hf + .75 * (current - margin) / 2
             row.update(fd_total=current, market_book=book, model_total=four,
                        market_blend_total=final_total,
+                       market_open=opening, market_move=current - opening if current is not None and opening is not None else None,
+                       league_pace=league_pace,
                        four_factors_away=round(final_away, 3), four_factors_home=round(final_home, 3),
                        four_factors=round(final_total, 3),
                        fd_over_guardrail_status="PASS" if current is not None else "UNAVAILABLE",
@@ -507,22 +531,24 @@ def evaluate(games, boxes, overrides, benchmark_end, *, quotes=None, rolling_cal
                               "api_alt_over_line", "api_alt_over_price", "api_alt_over_observed_utc",
                               "api_alt_under_line", "api_alt_under_price", "api_alt_under_observed_utc"):
                     row[f"{prefix}_{field}"] = game.get(f"{prefix}_{field}")
-            for side, offset, guard in (("over", -3, "fd_over_guardrail_status"), ("under", 3, "under_guardrail_status")):
+            for side, offset in (("over", -3), ("under", 3)):
                 target = current + offset if current is not None else None
                 price = number(game, f"{book}_api_alt_{side}_price")
                 if number(game, f"{book}_api_alt_{side}_line") != target:
                     price = None
                 if book == "dk" and side == "over" and price is None and number(quotes.get(game_id, {}), "dk_alt_over_line") == target:
                     price = number(quotes.get(game_id, {}), "dk_alt_over_price")
-                primary = normal_probability(four, target, side)
-                market_chance = normal_probability(.75 * four + .25 * current if current is not None else None,
-                                                   target, side)
-                win = normal_probability(final_total, target, side)
+                spread = scoring_spread(errors["open_anchored"])
+                primary = normal_probability(four, target, side, spread)
+                market_chance = normal_probability(final_total, target, side, spread)
+                win = market_chance
                 edge = (win - break_even(price)) * 100 if win is not None and price is not None else None
+                score = composite_score(final_total, target, win, spread, four, current,
+                                        pace, league_pace, row["market_move"], price, side, uncertainty)
                 row.update({f"fd_{side}_target": target, f"fd_{side}_probability": primary,
                             f"fd_{side}_blend": market_chance, f"fd_{side}_win_probability": win,
                             f"fd_{side}_edge": edge, f"fd_{side}_price": price,
-                            f"fd_{side}_rating": rating(win, market_chance, row[guard], edge=edge, under=side == "under")})
+                            f"fd_{side}_composite": score, f"fd_{side}_rating": rating(score)})
             qualifies = select(row["ff_over_buy_down"], row["market_blend_over_buy_down"],
                                row["guardrail_status"], OVER_SCREEN, BLEND_SCREEN)
             row.update(comparison_fields(row, qualifies))

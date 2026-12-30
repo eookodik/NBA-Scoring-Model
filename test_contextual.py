@@ -38,12 +38,28 @@ class ReplacementTests(unittest.TestCase):
         self.assertEqual(result["injury_auto_status"], "ESPN_REVIEWED")
         self.assertEqual(self.calculate(defensive_points=90)["home_defense_collapse_points"], 0)
         self.payload["injuries"][0]["injuries"][0]["status"] = "Doubtful"
-        self.assertEqual(self.calculate()["home_defense_collapse_points"], 0)
+        doubtful = self.calculate()
+        self.assertEqual(doubtful["home_defense_collapse_points"], 0)
+        self.assertEqual(doubtful["home_doubtful_players"][0]["status"], "Doubtful")
 
     def test_missing_rotation_uses_default_replacement(self):
         self.assertEqual(self.calculate(count=1)["home_replacement_status"], "Applied")
         self.recent["AAA"].append(None)
         self.assertEqual(self.calculate()["home_replacement_status"], "Applied")
+
+    def test_defender_must_be_verified_and_recently_active(self):
+        self.recent["AAA"] = [(set(), set())] * 4 + [({"out"}, set())] * 3
+        old = self.calculate()
+        self.assertEqual(old["home_defense_collapse_points"], 0)
+        self.assertEqual(float(old["home_points_adj"]), 0)
+        self.recent["AAA"] = [(set(), set())] * 3 + [({"out"}, set())] * 4
+        self.assertGreater(self.calculate()["home_defense_collapse_points"], 0)
+        self.recent["AAA"] = [None] * 7
+        self.assertEqual(self.calculate()["home_defense_collapse_points"], 0)
+        self.recent["AAA"] = [({"out"}, set())]
+        unverified = injury_override(self.payload, self.comp, self.rates, self.recent,
+                                     self.capture, "1", 1)
+        self.assertEqual(unverified["home_defense_collapse_points"], 0)
 
     def test_below_rotation_threshold_does_not_adjust(self):
         self.rates["out"] = (20, 21.9, 10)
@@ -131,10 +147,16 @@ class ContextTests(unittest.TestCase):
         original = evaluate(games, boxes, {}, date(2026, 12, 7))
         target = next(row for row in original if row["late_game_script"] == "neutral")
         override = {"injury_review": "Adjusted", "injury_source": "test", "injury_review_utc": "2026-01-01T00:00Z",
-                    "slate_order": "1", "home_defense_collapse_points": 2}
+                    "slate_order": "1", "home_defense_collapse_points": 2,
+                    "home_defense_collapse_verified": True}
         changed = next(row for row in evaluate(games, boxes, {target["game_id"]: override}, date(2026, 12, 7))
                        if row["game_id"] == target["game_id"])
         self.assertAlmostEqual(changed["four_factors_away"] - target["four_factors_away"], 2, places=2)
+        override.pop("home_defense_collapse_verified")
+        unverified = next(row for row in evaluate(games, boxes, {target["game_id"]: override}, date(2026, 12, 7))
+                          if row["game_id"] == target["game_id"])
+        self.assertEqual(unverified["four_factors_away"], target["four_factors_away"])
+        self.assertEqual(unverified["home_defense_collapse_points"], 0)
 
     def test_blowout_does_not_block_evaluated_over(self):
         games, boxes = read_csv("ppp_games.csv"), read_csv("ppp_boxes.csv")
@@ -147,7 +169,7 @@ class ContextTests(unittest.TestCase):
         row = next(r for r in evaluate(games, boxes, {target["game_id"]: override}, date(2026, 12, 7))
                    if r["game_id"] == target["game_id"])
         self.assertEqual(row["fd_over_block_code"], "")
-        self.assertEqual(row["fd_over_rating"], "PASS")
+        self.assertIsNotNone(row["fd_over_composite"])
 
     def test_b2b_defense_and_offense_are_separate(self):
         from model import forecast
@@ -184,7 +206,7 @@ class ContextTests(unittest.TestCase):
             self.assertIn("## Today's Over Totals", text)
             self.assertIn("## Today's Under Totals", text)
             self.assertIn("## Upcoming NBA Slate (Next 72 Hours)", text)
-            self.assertIn("| Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |", text)
+            self.assertIn("| Edge | Four Factors % | Market Blend % | Win % | Composite | Decision | Reason |", text)
 
     def test_net_replacement_enters_forecast(self):
         games, boxes = read_csv("ppp_games.csv"), read_csv("ppp_boxes.csv")
@@ -201,6 +223,18 @@ class ContextTests(unittest.TestCase):
                            if row["game_id"] == game["game_id"])
         self.assertAlmostEqual(with_offset["four_factors"] - without["four_factors"], .5, places=3)
         self.assertEqual(with_offset["away_replacement_offset"], .5)
+
+    def test_market_anchor_and_scorer_injury_do_not_penalize_opponent(self):
+        games, boxes = read_csv("ppp_games.csv"), read_csv("ppp_boxes.csv")
+        games[-1]["report_fd_total"] = 230
+        original = evaluate(games, boxes, {}, date(2026, 12, 7))[-1]
+        override = {"injury_review": "Adjusted", "injury_source": "test",
+                    "injury_review_utc": "2026-01-01T00:00Z", "slate_order": "1",
+                    "away_points_adj": "-4"}
+        changed = evaluate(games, boxes, {games[-1]["game_id"]: override}, date(2026, 12, 7))[-1]
+        self.assertAlmostEqual(changed["four_factors"], .75 * 230 + .25 * changed["model_total"], places=2)
+        self.assertAlmostEqual(changed["four_factors_away"] - original["four_factors_away"], -1, places=2)
+        self.assertAlmostEqual(changed["four_factors_home"], original["four_factors_home"], places=2)
 
 
 if __name__ == "__main__":

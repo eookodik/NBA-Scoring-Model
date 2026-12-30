@@ -1,43 +1,51 @@
 # NBA slate methodology
 
-The published slate uses completed games available before each Eastern calendar day.
-Team profiles combine opponent-adjusted season statistics (45%), a last-ten EWMA
-(35%, three-game half-life), and last-five averages (20%). The profiles cover
-offensive and defensive rating, pace, eFG%, three-point attempt rate, free-throw
-rate, turnover rate and offensive rebounds. Sparse histories are shrunk toward
-league averages; older boxes without three-point attempts use the league rate.
+The published slate uses completed games available before each Eastern calendar
+day. Team profiles combine 60% season statistics and 40% seven-game EWMA
+(three-game half-life), with shrinkage toward league priors. Four Factors and
+pace matchup calculations feed the raw model. When a current FanDuel or
+DraftKings total is available, the final total is **75% current market and 25%
+raw model**, with no separate movement adjustment. The market team split uses
+the pre-injury model margin so an offensive absence does not reduce the
+opponent's projection. Without a market, the raw forecast remains available,
+but no market decision can be made.
 
-ESPN injuries and team player statistics inform replacement scoring, usage
-redistribution, defensive collapse and lineup pace. Player PTS/36 is clamped to
-5–42 and DRtg to 98–126, with 14 and 113.5 as unlogged defaults. Replacement
-minutes are assigned to available rotation players, then to a default replacement
-if needed. A key defender's loss can add 1.5–4.5 points to the opponent.
-These estimates are not measured on-court effects. An away back-to-back subtracts
-1.8 offensive points and adds 1.5 to the opponent; a home back-to-back subtracts
-0.8 and adds 0.8 to the opponent.
+ESPN injuries and player statistics inform replacement scoring and lineup
+pace. An OUT player already known to have missed at least four of the last seven
+games is not adjusted again. Defensive-collapse boosts require a recent
+appearance and a verified defensive rating or box-score defensive proxy
+identifying an anchor; unknown boxes do not count as missed games or evidence
+of an anchor. The estimates are provisional, not measured lineup effects.
+Negative injury-driven pace adjustments are not applied to both teams. An away
+back-to-back subtracts 1.8 offensive points and adds 1.5 to the opponent; a
+home back-to-back subtracts 0.8 and adds 0.8 to the opponent.
 
-When a current FanDuel or DraftKings total is available, the final total is
-75% model and 25% market, plus 0.35 times the same book's current-minus-opening
-move. If no attributed opener exists, no movement adjustment is applied. A
-first-observed quote is identified as such and is not a verified opener.
-Team totals are clamped to 85–145 and game totals to 175–275. Missing market
-prices are not invented.
+Over targets are main minus three; Under targets are main plus three. Win
+probability uses a normal distribution with residual variance shrunk toward a
+12-point standard-deviation prior. A 0–100 composite combines bounded subscores:
 
-Over targets are main minus three; Under targets are main plus three. Four Factors,
-the 75/25 market blend before the steam adjustment, and the final probability use
-a normal distribution with 12-point standard deviation at the respective target.
-Edge is final win probability minus the
-implied probability of the actual alternate price, in percentage points.
-TOP PRIORITY requires at least 4.5 points of edge and 57% win probability;
-STRONG LEAN requires at least 3 but less than 4.5 points of edge and 54.5%
-win probability. Other cases, including missing exact alternate prices, are PASS.
+| Weight | Subscore |
+|---|---|
+| 35% | 50 + 5 × directional projection-to-target points |
+| 25% | 50 + 180 × (win probability − 0.5) − 1.5 × (standard deviation − 12) − 4 × injury uncertainty |
+| 25% | 50 + 4 × directional raw-model-to-market points + 2 × directional pace deviation from league |
+| 15% | 65 + 5 × directional same-book current-minus-verified-open movement − 100 × (implied probability − 110/210) |
+
+Each subscore is clamped to 0–100. Direction is +1 for Overs and −1 for Unders.
+Injury uncertainty sums rotation players' minutes/36 (capped at 1 per player),
+weighted 1 for Doubtful and 0.5 for Questionable. Missing injury review uses
+the neutral prior. Manual defensive-collapse inputs require a sourced pre-tip
+review and the corresponding `*_defense_collapse_verified` flag.
+Missing movement is neutral; missing price uses the −110 prior solely for
+scoring and is displayed as unavailable. A missing exact alternate price does
+not block a rating, but such a rating is indicative, not a verified offer.
+No single signal is a veto. Composite tiers are PLAY (TOP PRIORITY) at 75+,
+PLAY (STRONG LEAN) at 65+, PLAY (LEAN) at 58+, and PASS below 58.
+Displayed probability edge uses the actual alternate price when available.
 
 The scorecard counts settled historical PLAY and PASS entries, excluding pushes,
 pending games, and snapshots with impossible team or game projections. The
-history freezes pre-tip snapshots; a game first encountered
-after tip is recorded as an ungradable PASS rather than a retroactive pick.
-Today's non-final games remain visible after tip. The upcoming section includes
-future ET dates within 72 hours. Cancelled and postponed games are excluded.
-All displayed games and both markets are exported to `daily_slate.json` and
-tracked in `history_log.csv`. Historical Under ratings were paper-only; missing
-historical PASS decisions are not inferred.
+history freezes pre-tip snapshots; a game first encountered after tip is
+recorded as an ungradable PASS rather than a retroactive pick. Historical
+ratings are preserved rather than reclassified. All displayed games and both
+markets are exported to `daily_slate.json` and tracked in `history_log.csv`.

@@ -111,7 +111,7 @@ class InjuryTests(unittest.TestCase):
                     for i in range(1, 6)]
         payload = {"injuries": [{"team": {"id": "1"}, "injuries": injuries}]}
         rates = {str(i): (22, 30, 20) for i in range(1, 6)}
-        history = {"AAA": [(set(), set())] * 4 + [({"1", "2", "3", "4", "5"}, set())] * 3}
+        history = {"AAA": [(set(), set())] * 3 + [({"1", "2", "3", "4", "5"}, set())] * 4}
         result = injury_override(payload, comp, rates, history, datetime.now(timezone.utc), "1", 1)
         self.assertLess(float(result["home_points_adj"]), 0)
         self.assertEqual(result["injury_auto_status"], "ESPN_REVIEWED")
