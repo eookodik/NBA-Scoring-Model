@@ -20,34 +20,49 @@ FIELDS = ("game_id", "date", "start_et", "matchup", "market", "main_line",
 def compact_reason(row, *, side=None, code=None, edge=None):
     if code:
         return code.replace("_", " ").title()
-    direction = 1 if side == "over" else -1
-    drivers, drags = [], []
-    model, line = row.get("model_total"), row.get("fd_total")
-    if model is not None and line is not None:
-        (drivers if direction * (model - line) >= 0 else drags).append("Four Factors matchup")
+    from slate_report import TEAM_NAMES
+
+    parts = []
     pace, prior = row.get("pace"), row.get("league_pace")
-    if pace is not None and prior is not None and abs(pace - prior) >= .5:
-        (drivers if direction * (pace - prior) > 0 else drags).append("pace")
-    if any(float(row.get(f"{s}_defense_collapse_points") or 0) > 0 for s in ("away", "home")):
-        (drivers if side == "over" else drags).append("anchor defender OUT")
-    if any(float(row.get(f"{s}_injury_gross") or 0) < 0 for s in ("away", "home")):
-        (drags if side == "over" else drivers).append("scorer OUT")
-    if any(row.get(f"{s}_{status}_players") for s in ("away", "home")
-           for status in ("doubtful", "questionable")):
-        drags.append("injury uncertainty")
+    if pace is not None and prior is not None:
+        if pace - prior >= .5:
+            parts.append("fast pace")
+        elif prior - pace >= .5:
+            parts.append("slow pace")
+
+    for team_side in ("away", "home"):
+        collapse = float(row.get(f"{team_side}_defense_collapse_points") or 0)
+        if collapse <= 0:
+            continue
+        team = TEAM_NAMES.get(row.get(team_side), row.get(team_side, "Team"))
+        out = row.get(f"{team_side}_out_players") or []
+        name = out[0] if isinstance(out, (list, tuple)) and out else None
+        parts.append(f"{team} {name} def out" if name else f"{team} def out")
+
+    if not any("def out" in part for part in parts):
+        for team_side in ("away", "home"):
+            gross = float(row.get(f"{team_side}_injury_gross") or 0)
+            if gross >= 0:
+                continue
+            team = TEAM_NAMES.get(row.get(team_side), row.get(team_side, "Team"))
+            out = row.get(f"{team_side}_out_players") or []
+            name = out[0] if isinstance(out, (list, tuple)) and out else None
+            parts.append(f"{team} {name} out" if name else f"{team} scorer out")
+
     move = row.get("market_move")
     if move is not None and abs(move) > .01:
-        (drivers if direction * move > 0 else drags).append(
-            "upward steam" if move > 0 else "downward steam")
+        parts.append("line steam up" if move > 0 else "line steam down")
+
     price = row.get(f"fd_{side}_price")
     if price is None:
-        drags.append("alternate price unavailable")
+        parts.append("price unavailable")
     elif price < -110:
-        drags.append("higher vig")
-    if not row.get("injury_source"):
-        drags.append("injury review unavailable")
-    return (" + ".join(drivers) or "Limited supporting signals") + (
-        "; " + " & ".join(drags) if drags else "")
+        parts.append("high vig")
+
+    if not parts:
+        return "No decisive matchup factor"
+    reason = "; ".join(parts[:4])
+    return " ".join(reason.split()[:10])
 
 
 def historical_rows(path):

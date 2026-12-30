@@ -217,26 +217,28 @@ def dashboard_reason(record):
     if code:
         return "Blocked"
 
-    reason = record.get("reason", "").lower()
-    phrases = (
-        ("anchor defender out", "Anchor OUT"),
-        ("higher vig", "High vig"),
-        ("scorer out", "Scorer OUT"),
-        ("injury uncertainty", "Inj. risk"),
-        ("upward steam", "Steam up"),
-        ("downward steam", "Steam down"),
-        ("pace", "Pace"),
-        ("four factors matchup", "Matchup"),
-        ("alternate price unavailable", "No price"),
-        ("injury review unavailable", "No review"),
-    )
-    selected = []
-    for needle, label in phrases:
-        if needle in reason and len("; ".join(selected + [label])) <= 10:
-            selected.append(label)
-            if len(selected) == 2:
-                break
-    return "; ".join(selected) or "Few signals"
+    reason = str(record.get("reason") or "").strip()
+    if reason and "anchor defender out" not in reason.lower() and "scorer out" not in reason.lower():
+        compact = reason.replace("Four Factors matchup", "matchup")
+        compact = compact.replace("higher vig", "high vig")
+        words = compact.split()
+        if len(words) <= 10:
+            return compact
+
+    matchup = str(record.get("matchup") or "")
+    teams = [part.strip() for part in matchup.split("@")]
+    team = teams[-1] if len(teams) == 2 else "Team"
+    reason_low = reason.lower()
+    if "anchor defender out" in reason_low:
+        base = f"{team} defender out"
+    elif "scorer out" in reason_low:
+        base = f"{team} scorer out"
+    elif "pace" in reason_low:
+        base = "Pace mismatch"
+    else:
+        base = "Matchup mismatch"
+    factor = "high vig" if "vig" in reason_low else "matchup edge"
+    return f"{base}; {factor}"
 
 
 def write_slate(path, rows, day, *, generated=None, history=None):
@@ -271,8 +273,8 @@ def render_slate(path, records, day, *, generated, history=None):
         lines.append(f"| {label} | {wins}–{losses} | {pct} |")
     def table(title, selected, upcoming=False):
         lines.extend(["", f"## {title}", "",
-                      "| Time | Matchup | Proj | Pick / Odds | Win % | Edge | Decision | Reason |",
-                      "|---|---|---:|---|---:|---:|---|---|"])
+                      "| Time | Matchup | Proj | Pick/Odds | FF% | Mkt% | Win% | Edge | Decision | Reason |",
+                      "|---|---|---:|---|---:|---:|---:|---:|---|---|"])
         for record in selected:
             side = record["market"]
             target, price = record["buy_down_line"], record["odds"]
@@ -286,6 +288,11 @@ def render_slate(path, records, day, *, generated, history=None):
             chance = record.get("win_probability")
             chance = float(chance) if chance not in ("", None) else None
             pct = f"{chance:.1%}" if chance is not None else "—"
+            def probability(key):
+                value = record.get(key)
+                return f"{float(value):.1%}" if value not in ("", None) else "—"
+            ff_pct = probability("four_factors_probability")
+            mkt_pct = probability("market_blend_probability")
             tip = instant(record["start_et"]).strftime("%b %d %I:%M %p" if upcoming else "%I:%M %p").lstrip("0")
             def score(key):
                 return f'{float(record[key]):.1f}' if record.get(key) not in ("", None) else "—"
@@ -295,7 +302,7 @@ def render_slate(path, records, day, *, generated, history=None):
             if record.get("composite_score") not in ("", None):
                 decision += f' ({score("composite_score")})'
             lines.append(f'| {tip} | {record["matchup"]} | {score("total_proj")} | {pick} | '
-                         f'{pct} | {edge} | {decision} | {dashboard_reason(record)} |')
+                         f'{ff_pct} | {mkt_pct} | {pct} | {edge} | {decision} | {dashboard_reason(record)} |')
     table("Today's Over Totals",
           [r for r in records if r["date"] == day.isoformat() and r["market"] == "Over"])
     table("Upcoming NBA Slate (Next 72 Hours)",
