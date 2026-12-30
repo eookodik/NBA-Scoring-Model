@@ -204,9 +204,9 @@ class ContextTests(unittest.TestCase):
             write_slate(path, [row], date.fromisoformat(row["forecast_date_et"]))
             text = path.read_text()
             self.assertIn("## Today's Over Totals", text)
-            self.assertIn("## Today's Under Totals", text)
+            self.assertNotIn("## Today's Under Totals", text)
             self.assertIn("## Upcoming NBA Slate (Next 72 Hours)", text)
-            self.assertIn("| Edge | Four Factors % | Market Blend % | Win % | Composite | Decision | Reason |", text)
+            self.assertIn("| Time | Matchup | Proj | Pick / Odds | Win % | Edge | Decision | Reason |", text)
 
     def test_net_replacement_enters_forecast(self):
         games, boxes = read_csv("ppp_games.csv"), read_csv("ppp_boxes.csv")
