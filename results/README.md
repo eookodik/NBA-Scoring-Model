@@ -1,6 +1,6 @@
 # NBA daily picks · 2026-12-30
 
-Updated 2026-12-30 03:35 PM ET
+Updated 2026-12-30 04:29 PM ET
 
 ## PLAY vs. PASS Performance Scorecard
 
@@ -17,8 +17,8 @@ Updated 2026-12-30 03:35 PM ET
 | 7:30 PM | Wizards @ Raptors | 219.1 | Over 214.5 / -150 FD | 69.9% | 60.1% | 60.1% | +0.1 | STRONG LEAN (68.0) | Wizards {'name': 'Kristaps Porzingis', 'mpg': 24.0, 'status': 'Out'} def out; |
 | 8:00 PM | Celtics @ Bulls | 226.7 | Over 223.5 / -148 FD | 58.5% | 57.1% | 57.1% | -2.6 | LEAN (59.2) | fast pace; high vig |
 | 9:00 PM | 76ers @ Suns | 219.9 | Over 217.5 / -156 FD | 51.6% | 55.4% | 55.4% | -5.6 | PASS (52.7) | slow pace; 76ers {'name': 'LeBron James', 'mpg': 32.44, 'status': 'Out'} |
-| 9:00 PM | Knicks @ Jazz | 225.2 | Over 222.5 / -142 FD | 54.3% | 56.0% | 56.0% | -2.6 | PASS (55.3) | high vig |
-| 10:00 PM | Rockets @ Warriors | 221.1 | Over 218.5 / -154 FD | 52.8% | 55.7% | 55.7% | -5.0 | PASS (54.1) | Warriors {'name': 'Stephen Curry', 'mpg': 28.63157894736842, 'status': 'Out'} def out; |
+| 9:00 PM | Knicks @ Jazz | 225.2 | Over 222.5 / -144 FD | 54.3% | 56.0% | 56.0% | -3.0 | PASS (55.2) | high vig |
+| 10:00 PM | Rockets @ Warriors | 218.8 | Over 215.5 / -158 FD | 59.3% | 57.3% | 57.3% | -3.9 | LEAN (59.1) | Warriors {'name': 'Stephen Curry', 'mpg': 28.63157894736842, 'status': 'Out'} def out; |
 
 ## Upcoming NBA Slate (Next 72 Hours)
 
