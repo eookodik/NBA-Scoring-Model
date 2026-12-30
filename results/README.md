@@ -1,6 +1,6 @@
 # NBA daily picks · 2026-12-30
 
-Updated 2026-12-30 03:33 PM ET
+Updated 2026-12-30 03:35 PM ET
 
 ## PLAY vs. PASS Performance Scorecard
 
@@ -18,7 +18,7 @@ Updated 2026-12-30 03:33 PM ET
 | 8:00 PM | Celtics @ Bulls | 226.7 | Over 223.5 / -148 FD | 58.5% | 57.1% | 57.1% | -2.6 | LEAN (59.2) | fast pace; high vig |
 | 9:00 PM | 76ers @ Suns | 219.9 | Over 217.5 / -156 FD | 51.6% | 55.4% | 55.4% | -5.6 | PASS (52.7) | slow pace; 76ers {'name': 'LeBron James', 'mpg': 32.44, 'status': 'Out'} |
 | 9:00 PM | Knicks @ Jazz | 225.2 | Over 222.5 / -142 FD | 54.3% | 56.0% | 56.0% | -2.6 | PASS (55.3) | high vig |
-| 10:00 PM | Rockets @ Warriors | 221.1 | Over 218.5 / -152 FD | 52.8% | 55.7% | 55.7% | -4.7 | PASS (54.2) | Warriors {'name': 'Stephen Curry', 'mpg': 28.63157894736842, 'status': 'Out'} def out; |
+| 10:00 PM | Rockets @ Warriors | 221.1 | Over 218.5 / -154 FD | 52.8% | 55.7% | 55.7% | -5.0 | PASS (54.1) | Warriors {'name': 'Stephen Curry', 'mpg': 28.63157894736842, 'status': 'Out'} def out; |
 
 ## Upcoming NBA Slate (Next 72 Hours)
 
