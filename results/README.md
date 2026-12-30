@@ -1,6 +1,6 @@
 # NBA daily picks · 2026-12-30
 
-Updated 2026-12-30 03:07 PM ET
+Updated 2026-12-30 03:19 PM ET
 
 ## PLAY vs. PASS Performance Scorecard
 
@@ -16,9 +16,9 @@ Updated 2026-12-30 03:07 PM ET
 | 7:00 PM | Pelicans @ Pistons | 221.0 | Over 215.5 / -142 FD | 62.0% | +3.3 | STRONG LEAN (74.2) | Anchor OUT |
 | 7:30 PM | Wizards @ Raptors | 219.1 | Over 214.5 / -150 FD | 60.1% | +0.1 | STRONG LEAN (68.0) | Anchor OUT |
 | 8:00 PM | Celtics @ Bulls | 226.7 | Over 223.5 / -148 FD | 57.1% | -2.6 | LEAN (59.2) | High vig |
-| 9:00 PM | 76ers @ Suns | 221.1 | Over 217.5 / -148 FD | 57.9% | -1.8 | LEAN (60.7) | High vig |
+| 9:00 PM | 76ers @ Suns | 219.9 | Over 217.5 / -148 FD | 55.4% | -4.3 | PASS (52.9) | Anchor OUT |
 | 9:00 PM | Knicks @ Jazz | 225.2 | Over 222.5 / -148 FD | 56.0% | -3.6 | PASS (55.1) | High vig |
-| 10:00 PM | Rockets @ Warriors | 221.1 | Over 218.5 / -158 FD | 55.7% | -5.6 | PASS (54.0) | Anchor OUT |
+| 10:00 PM | Rockets @ Warriors | 221.1 | Over 218.5 / -150 FD | 55.7% | -4.3 | PASS (54.2) | Anchor OUT |
 
 ## Upcoming NBA Slate (Next 72 Hours)
 
@@ -36,7 +36,7 @@ Updated 2026-12-30 03:07 PM ET
 | Jan 01 05:00 PM | Spurs @ Wizards | 223.5 | — / — | — | — | PASS | No market |
 | Jan 01 07:30 PM | Clippers @ Raptors | 222.1 | — / — | — | — | PASS | No market |
 | Jan 01 07:30 PM | Magic @ Pistons | 220.6 | — / — | — | — | PASS | No market |
-| Jan 01 08:00 PM | 76ers @ Bucks | 224.3 | — / — | — | — | PASS | No market |
+| Jan 01 08:00 PM | 76ers @ Bucks | 219.7 | — / — | — | — | PASS | No market |
 | Jan 01 08:30 PM | Mavericks @ Rockets | 227.4 | — / — | — | — | PASS | No market |
 | Jan 01 09:30 PM | Celtics @ Jazz | 227.5 | — / — | — | — | PASS | No market |
 | Jan 02 01:00 PM | Cavaliers @ Hornets | 226.2 | — / — | — | — | PASS | No market |
