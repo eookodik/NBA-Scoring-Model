@@ -1,6 +1,6 @@
 # NBA daily picks · 2026-12-30
 
-Updated 2026-12-30 02:52 AM ET
+Updated 2026-12-30 03:06 PM ET
 
 ## PLAY vs. PASS Performance Scorecard
 
@@ -11,57 +11,59 @@ Updated 2026-12-30 02:52 AM ET
 
 ## Today's Over Totals
 
-| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |
-|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---|
-| 7:00 PM | Pelicans @ Pistons | 108.2 | 112.9 | 221.2 | Over 217.5 / -146 FD | +2.6 | 62.6% | 62.0% | 62.0% | PASS | OUT: John Collins, Cade Cunningham (+2 bench out); Def collapse boosts NOP (+1.5); +2.6 pp edge; lineup pace -0.4 |
-| 7:30 PM | Wizards @ Raptors | 118.1 | 100.6 | 218.7 | Over 217.5 / -148 FD | -5.7 | 52.0% | 54.0% | 54.0% | PASS | OUT: Kristaps Porzingis, Moses Moody, Scottie Barnes, Kawhi Leonard (+1 bench out); Def collapse boosts WAS (+3.1); -5.7 pp edge; lineup pace +1.8 |
-| 8:00 PM | Celtics @ Bulls | 118.4 | 116.4 | 234.8 | Over 223.5 / -144 FD | +23.8 | 88.0% | 82.8% | 82.8% | PLAY · TOP PRIORITY | OUT: Jalen Smith; Def collapse boosts BOS (+1.5); +23.8 pp edge; B2B fatigue: CHI; lineup pace +3.1 |
-| 9:00 PM | 76ers @ Suns | 110.2 | 112.7 | 222.9 | Over 216.5 / -144 FD | +11.2 | 73.4% | 70.2% | 70.2% | PLAY · TOP PRIORITY | OUT: Ariel Hukporti, Dillon Brooks, Mark Williams (+1 bench out); +11.2 pp edge; B2B fatigue: PHI; lineup pace +0.0 |
-| 9:00 PM | Knicks @ Jazz | 114.0 | 117.7 | 231.8 | Over 223.5 / -144 FD | +16.5 | 79.9% | 75.5% | 75.5% | PLAY · TOP PRIORITY | OUT: Darryn Peterson (+4 bench out); Def collapse boosts NYK (+1.5); +16.5 pp edge; lineup pace +2.2 |
-| 10:00 PM | Rockets @ Warriors | 114.1 | 111.1 | 225.2 | Over 215.5 / -156 FD | +18.2 | 84.0% | 79.1% | 79.1% | PLAY · TOP PRIORITY | OUT: Stephen Curry, De'Anthony Melton, Jimmy Butler III, Anthony Davis; Def collapse boosts HOU (+1.5); +18.2 pp edge; B2B fatigue: HOU; lineup pace +3.3 |
+| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Composite | Decision | Reason |
+|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---|
+| 7:00 PM | Pelicans @ Pistons | 107.0 | 114.0 | 221.0 | Over 215.5 / -142 FD | +3.3 | 76.4% | 62.0% | 62.0% | 74.2 | PLAY · STRONG LEAN | Four Factors matchup + anchor defender OUT; scorer OUT & higher vig |
+| 7:30 PM | Wizards @ Raptors | 107.8 | 111.3 | 219.1 | Over 214.5 / -150 FD | +0.1 | 69.9% | 60.1% | 60.1% | 68.0 | PLAY · STRONG LEAN | Four Factors matchup + anchor defender OUT; scorer OUT & higher vig |
+| 8:00 PM | Celtics @ Bulls | 115.8 | 111.0 | 226.7 | Over 223.5 / -148 FD | -2.6 | 58.5% | 57.1% | 57.1% | 59.2 | PLAY · LEAN | Four Factors matchup + pace; higher vig |
+| 9:00 PM | 76ers @ Suns | 108.5 | 112.6 | 221.1 | Over 217.5 / -148 FD | -1.8 | 61.6% | 57.9% | 57.9% | 60.7 | PLAY · LEAN | Four Factors matchup; pace & higher vig |
+| 9:00 PM | Knicks @ Jazz | 112.3 | 112.9 | 225.2 | Over 222.5 / -148 FD | -3.6 | 54.3% | 56.0% | 56.0% | 55.1 | PASS | Limited supporting signals; Four Factors matchup & higher vig |
+| 10:00 PM | Rockets @ Warriors | 110.5 | 110.5 | 221.1 | Over 218.5 / -158 FD | -5.6 | 52.8% | 55.7% | 55.7% | 54.0 | PASS | anchor defender OUT; Four Factors matchup & scorer OUT & higher vig |
 
 ## Today's Under Totals
 
-| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |
-|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---|
-| 7:00 PM | Pelicans @ Pistons | 108.2 | 112.9 | 221.2 | Under 223.5 / -150 FD | -2.2 | 57.0% | 57.8% | 57.8% | PASS | OUT: John Collins, Cade Cunningham (+2 bench out); Def collapse boosts NOP (+1.5); -2.2 pp edge; lineup pace -0.4 |
-| 7:30 PM | Wizards @ Raptors | 118.1 | 100.6 | 218.7 | Under 223.5 / -146 FD | +6.2 | 67.3% | 65.5% | 65.5% | PLAY · TOP PRIORITY | OUT: Kristaps Porzingis, Moses Moody, Scottie Barnes, Kawhi Leonard (+1 bench out); Def collapse boosts WAS (+3.1); +6.2 pp edge; lineup pace +1.8 |
-| 8:00 PM | Celtics @ Bulls | 118.4 | 116.4 | 234.8 | Under 229.5 / -150 FD | -27.2 | 24.9% | 32.8% | 32.8% | PASS | OUT: Jalen Smith; Def collapse boosts BOS (+1.5); -27.2 pp edge; B2B fatigue: CHI; lineup pace +3.1 |
-| 9:00 PM | 76ers @ Suns | 110.2 | 112.7 | 222.9 | Under 222.5 / -148 FD | -10.9 | 45.0% | 48.8% | 48.8% | PASS | OUT: Ariel Hukporti, Dillon Brooks, Mark Williams (+1 bench out); -10.9 pp edge; B2B fatigue: PHI; lineup pace +0.0 |
-| 9:00 PM | Knicks @ Jazz | 114.0 | 117.7 | 231.8 | Under 229.5 / -146 FD | -16.9 | 36.8% | 42.5% | 42.5% | PASS | OUT: Darryn Peterson (+4 bench out); Def collapse boosts NYK (+1.5); -16.9 pp edge; lineup pace +2.2 |
-| 10:00 PM | Rockets @ Warriors | 114.1 | 111.1 | 225.2 | Under 221.5 / -138 FD | -20.1 | 31.0% | 37.8% | 37.8% | PASS | OUT: Stephen Curry, De'Anthony Melton, Jimmy Butler III, Anthony Davis; Def collapse boosts HOU (+1.5); -20.1 pp edge; B2B fatigue: HOU; lineup pace +3.3 |
+| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Composite | Decision | Reason |
+|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---|
+| 7:00 PM | Pelicans @ Pistons | 107.0 | 114.0 | 221.0 | Under 221.5 / -152 FD | -9.2 | 34.9% | 51.1% | 51.1% | 40.0 | PASS | scorer OUT; Four Factors matchup & anchor defender OUT & higher vig |
+| 7:30 PM | Wizards @ Raptors | 107.8 | 111.3 | 219.1 | Under 220.5 / -144 FD | -5.9 | 42.5% | 53.1% | 53.1% | 46.3 | PASS | scorer OUT; Four Factors matchup & anchor defender OUT & higher vig |
+| 8:00 PM | Celtics @ Bulls | 115.8 | 111.0 | 226.7 | Under 229.5 / -146 FD | -3.2 | 54.7% | 56.1% | 56.1% | 55.1 | PASS | Limited supporting signals; Four Factors matchup & pace & higher vig |
+| 9:00 PM | 76ers @ Suns | 108.5 | 112.6 | 221.1 | Under 223.5 / -144 FD | -3.7 | 51.5% | 55.3% | 55.3% | 53.7 | PASS | pace; Four Factors matchup & higher vig |
+| 9:00 PM | Knicks @ Jazz | 112.3 | 112.9 | 225.2 | Under 228.5 / -142 FD | -1.5 | 58.9% | 57.2% | 57.2% | 59.3 | PLAY · LEAN | Four Factors matchup; higher vig |
+| 10:00 PM | Rockets @ Warriors | 110.5 | 110.5 | 221.1 | Under 224.5 / -138 FD | -0.4 | 60.4% | 57.6% | 57.6% | 60.2 | PLAY · LEAN | Four Factors matchup + scorer OUT; anchor defender OUT & higher vig |
 
 ## Upcoming NBA Slate (Next 72 Hours)
 
-| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |
-|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---|
-| Dec 31 01:00 PM | Spurs @ Hornets | 117.2 | 106.1 | 223.3 | — / — FD | — | — | — | — | PASS | OUT: De'Aaron Fox, Keldon Johnson, Jayden Quaintance, Coby White (+1 bench out); lineup pace -0.9 |
-| Dec 31 01:00 PM | Spurs @ Hornets | 117.2 | 106.1 | 223.3 | — / — FD | — | — | — | — | PASS | OUT: De'Aaron Fox, Keldon Johnson, Jayden Quaintance, Coby White (+1 bench out); lineup pace -0.9 |
-| Dec 31 03:00 PM | Bucks @ Hawks | 120.2 | 130.9 | 251.1 | — / — FD | — | — | — | — | PASS | OUT: Myles Turner, Jaime Jaquez Jr., Aaron Wiggins, Jalen Johnson, Mouhamed Gueye, Henri Veesaar (+1 bench out); Def collapse boosts ATL (+1.5); Def collapse boosts MIL... |
-| Dec 31 03:00 PM | Bucks @ Hawks | 120.2 | 130.9 | 251.1 | — / — FD | — | — | — | — | PASS | OUT: Myles Turner, Jaime Jaquez Jr., Aaron Wiggins, Jalen Johnson, Mouhamed Gueye, Henri Veesaar (+1 bench out); Def collapse boosts ATL (+1.5); Def collapse boosts MIL... |
-| Dec 31 03:00 PM | Clippers @ Cavaliers | 122.3 | 132.0 | 254.3 | — / — FD | — | — | — | — | PASS | OUT: Jordan Miller, Darius Garland, Bradley Beal, Jaylon Tyson, Nae'Qwan Tomlin; Def collapse boosts CLE (+1.5); lineup pace +5.2 |
-| Dec 31 03:00 PM | Clippers @ Cavaliers | 122.3 | 132.0 | 254.3 | — / — FD | — | — | — | — | PASS | OUT: Jordan Miller, Darius Garland, Bradley Beal, Jaylon Tyson, Nae'Qwan Tomlin; Def collapse boosts CLE (+1.5); lineup pace +5.2 |
-| Dec 31 03:00 PM | Magic @ Pacers | 103.7 | 110.3 | 214.0 | — / — FD | — | — | — | — | PASS | OUT: Jonathan Isaac, Paolo Banchero, Franz Wagner, Noah Penda, Tyrese Haliburton (+3 bench out); Def collapse boosts IND (+1.5); Def collapse boosts ORL (+1.5); lineup pace... |
-| Dec 31 03:00 PM | Magic @ Pacers | 103.7 | 110.3 | 214.0 | — / — FD | — | — | — | — | PASS | OUT: Jonathan Isaac, Paolo Banchero, Franz Wagner, Noah Penda, Tyrese Haliburton (+3 bench out); Def collapse boosts IND (+1.5); Def collapse boosts ORL (+1.5); lineup pace... |
-| Dec 31 04:00 PM | Nuggets @ Timberwolves | 114.2 | 119.7 | 233.9 | — / — FD | — | — | — | — | PASS | OUT: Rui Hachimura, Terrence Shannon Jr., Jonathan Kuminga (+4 bench out); Def collapse boosts MIN (+1.5); Def collapse boosts DEN (+1.5); lineup pace +4.3 |
-| Dec 31 04:00 PM | Nuggets @ Timberwolves | 114.2 | 119.7 | 233.9 | — / — FD | — | — | — | — | PASS | OUT: Rui Hachimura, Terrence Shannon Jr., Jonathan Kuminga (+4 bench out); Def collapse boosts MIN (+1.5); Def collapse boosts DEN (+1.5); lineup pace +4.3 |
-| Dec 31 06:00 PM | Nets @ Kings | 118.3 | 120.1 | 238.4 | — / — FD | — | — | — | — | PASS | OUT: Nolan Traore, Ben Simmons, Keegan Murray (+1 bench out); Def collapse boosts BKN (+1.5); lineup pace +2.9 |
-| Dec 31 06:00 PM | Nets @ Kings | 118.3 | 120.1 | 238.4 | — / — FD | — | — | — | — | PASS | OUT: Nolan Traore, Ben Simmons, Keegan Murray (+1 bench out); Def collapse boosts BKN (+1.5); lineup pace +2.9 |
-| Dec 31 08:00 PM | Heat @ Thunder | 113.0 | 119.9 | 232.9 | — / — FD | — | — | — | — | PASS | OUT: Jalen Williams, Ajay Mitchell, Thomas Sorber (+2 bench out); Def collapse boosts MIA (+2.2); lineup pace +0.0 |
-| Dec 31 08:00 PM | Heat @ Thunder | 113.0 | 119.9 | 232.9 | — / — FD | — | — | — | — | PASS | OUT: Jalen Williams, Ajay Mitchell, Thomas Sorber (+2 bench out); Def collapse boosts MIA (+2.2); lineup pace +0.0 |
-| Dec 31 08:00 PM | Lakers @ Pelicans | 114.1 | 110.3 | 224.4 | — / — FD | — | — | — | — | PASS | Market Unavailable |
-| Dec 31 08:00 PM | Lakers @ Pelicans | 114.1 | 110.3 | 224.4 | — / — FD | — | — | — | — | PASS | Market Unavailable |
-| Dec 31 09:00 PM | Knicks @ Suns | 108.7 | 110.8 | 219.5 | — / — FD | — | — | — | — | PASS | OUT: Dillon Brooks, Mark Williams (+3 bench out); lineup pace -0.2 |
-| Dec 31 09:00 PM | Knicks @ Suns | 108.7 | 110.8 | 219.5 | — / — FD | — | — | — | — | PASS | OUT: Dillon Brooks, Mark Williams (+3 bench out); lineup pace -0.2 |
-| Jan 01 05:00 PM | Spurs @ Wizards | 122.7 | 113.4 | 236.1 | — / — FD | — | — | — | — | PASS | OUT: De'Aaron Fox, Keldon Johnson, Jayden Quaintance, Kristaps Porzingis, Moses Moody; lineup pace +2.7 |
-| Jan 01 05:00 PM | Spurs @ Wizards | 122.7 | 113.4 | 236.1 | — / — FD | — | — | — | — | PASS | OUT: De'Aaron Fox, Keldon Johnson, Jayden Quaintance, Kristaps Porzingis, Moses Moody; lineup pace +2.7 |
-| Jan 01 07:30 PM | Clippers @ Raptors | 121.5 | 103.4 | 225.0 | — / — FD | — | — | — | — | PASS | OUT: Jordan Miller, Darius Garland, Bradley Beal, Scottie Barnes, Kawhi Leonard (+1 bench out); Def collapse boosts TOR (+1.5); Def collapse boosts LAC (+3.1); lineup pace +3.1 |
-| Jan 01 07:30 PM | Clippers @ Raptors | 121.5 | 103.4 | 225.0 | — / — FD | — | — | — | — | PASS | OUT: Jordan Miller, Darius Garland, Bradley Beal, Scottie Barnes, Kawhi Leonard (+1 bench out); Def collapse boosts TOR (+1.5); Def collapse boosts LAC (+3.1); lineup pace +3.1 |
-| Jan 01 07:30 PM | Magic @ Pistons | 102.2 | 109.6 | 211.7 | — / — FD | — | — | — | — | PASS | OUT: Jonathan Isaac, Paolo Banchero, Franz Wagner, Noah Penda, John Collins, Cade Cunningham (+3 bench out); Def collapse boosts DET (+1.5); Def collapse boosts ORL (+1.5);... |
-| Jan 01 07:30 PM | Magic @ Pistons | 102.2 | 109.6 | 211.7 | — / — FD | — | — | — | — | PASS | OUT: Jonathan Isaac, Paolo Banchero, Franz Wagner, Noah Penda, John Collins, Cade Cunningham (+3 bench out); Def collapse boosts DET (+1.5); Def collapse boosts ORL (+1.5);... |
-| Jan 01 08:00 PM | 76ers @ Bucks | 117.5 | 116.2 | 233.7 | — / — FD | — | — | — | — | PASS | OUT: Ariel Hukporti, Myles Turner, Jaime Jaquez Jr.; Def collapse boosts PHI (+1.5); lineup pace +1.5 |
-| Jan 01 08:00 PM | 76ers @ Bucks | 117.5 | 116.2 | 233.7 | — / — FD | — | — | — | — | PASS | OUT: Ariel Hukporti, Myles Turner, Jaime Jaquez Jr.; Def collapse boosts PHI (+1.5); lineup pace +1.5 |
-| Jan 01 08:30 PM | Mavericks @ Rockets | 116.0 | 116.1 | 232.1 | — / — FD | — | — | — | — | PASS | OUT: P.J. Washington, Dereck Lively II, Kyrie Irving (+2 bench out); Def collapse boosts HOU (+1.5); lineup pace +0.1 |
-| Jan 01 08:30 PM | Mavericks @ Rockets | 116.0 | 116.1 | 232.1 | — / — FD | — | — | — | — | PASS | OUT: P.J. Washington, Dereck Lively II, Kyrie Irving (+2 bench out); Def collapse boosts HOU (+1.5); lineup pace +0.1 |
-| Jan 01 09:30 PM | Celtics @ Jazz | 119.9 | 117.4 | 237.3 | — / — FD | — | — | — | — | PASS | OUT: Darryn Peterson (+2 bench out); Def collapse boosts BOS (+1.5); lineup pace +2.2 |
-| Jan 01 09:30 PM | Celtics @ Jazz | 119.9 | 117.4 | 237.3 | — / — FD | — | — | — | — | PASS | OUT: Darryn Peterson (+2 bench out); Def collapse boosts BOS (+1.5); lineup pace +2.2 |
+| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Composite | Decision | Reason |
+|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---|
+| Dec 31 01:00 PM | Spurs @ Hornets | 110.0 | 108.0 | 217.9 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 01:00 PM | Spurs @ Hornets | 110.0 | 108.0 | 217.9 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 03:00 PM | Bucks @ Hawks | 109.1 | 116.0 | 225.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 03:00 PM | Bucks @ Hawks | 109.1 | 116.0 | 225.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 03:00 PM | Clippers @ Cavaliers | 112.1 | 118.0 | 230.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 03:00 PM | Clippers @ Cavaliers | 112.1 | 118.0 | 230.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 03:00 PM | Magic @ Pacers | 108.6 | 111.3 | 219.8 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 03:00 PM | Magic @ Pacers | 108.6 | 111.3 | 219.8 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 04:00 PM | Nuggets @ Timberwolves | 114.4 | 120.7 | 235.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 04:00 PM | Nuggets @ Timberwolves | 114.4 | 120.7 | 235.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 06:00 PM | Nets @ Kings | 114.0 | 112.0 | 226.0 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 06:00 PM | Nets @ Kings | 114.0 | 112.0 | 226.0 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 08:00 PM | Heat @ Thunder | 111.3 | 117.3 | 228.7 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 08:00 PM | Heat @ Thunder | 111.3 | 117.3 | 228.7 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 08:00 PM | Lakers @ Pelicans | 116.0 | 113.0 | 229.0 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 08:00 PM | Lakers @ Pelicans | 116.0 | 113.0 | 229.0 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 09:00 PM | Knicks @ Suns | 109.4 | 110.8 | 220.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Dec 31 09:00 PM | Knicks @ Suns | 109.4 | 110.8 | 220.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 05:00 PM | Spurs @ Wizards | 115.4 | 108.1 | 223.5 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 05:00 PM | Spurs @ Wizards | 115.4 | 108.1 | 223.5 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 07:30 PM | Clippers @ Raptors | 109.2 | 112.9 | 222.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 07:30 PM | Clippers @ Raptors | 109.2 | 112.9 | 222.1 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 07:30 PM | Magic @ Pistons | 108.4 | 112.2 | 220.6 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 07:30 PM | Magic @ Pistons | 108.4 | 112.2 | 220.6 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 08:00 PM | 76ers @ Bucks | 113.7 | 110.6 | 224.3 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 08:00 PM | 76ers @ Bucks | 113.7 | 110.6 | 224.3 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 08:30 PM | Mavericks @ Rockets | 112.4 | 114.9 | 227.4 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 08:30 PM | Mavericks @ Rockets | 112.4 | 114.9 | 227.4 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 09:30 PM | Celtics @ Jazz | 116.1 | 111.4 | 227.5 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 01 09:30 PM | Celtics @ Jazz | 116.1 | 111.4 | 227.5 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 02 01:00 PM | Cavaliers @ Hornets | 111.7 | 114.4 | 226.2 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
+| Jan 02 01:00 PM | Cavaliers @ Hornets | 111.7 | 114.4 | 226.2 | — / — FD | — | — | — | — | — | PASS | Market Unavailable |
