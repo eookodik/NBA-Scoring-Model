@@ -3,7 +3,6 @@
 import csv
 from datetime import date, datetime, timedelta
 import json
-import re
 from pathlib import Path
 import sys
 
@@ -13,87 +12,42 @@ from slate_report import matchup_name
 LEGACY_LEDGER = Path(__file__).resolve().parent / "data/nba_settled_log.csv"
 FIELDS = ("game_id", "date", "start_et", "matchup", "market", "main_line",
           "buy_down_line", "book", "away_proj", "home_proj", "total_proj", "edge",
-          "odds", "four_factors_probability", "market_blend_probability", "win_probability",
+          "odds", "four_factors_probability", "market_blend_probability", "win_probability", "composite_score",
           "decision", "tier", "block_code", "reason", "result",
           "away_score", "home_score")
 
 
 def compact_reason(row, *, side=None, code=None, edge=None):
-    """Keep Markdown reasons short while preserving the availability and edge signal."""
-    parts = []
-    team_names = {"ATL": "ATL", "BOS": "BOS", "BKN": "BKN", "CHA": "CHA", "CHI": "CHI",
-                  "CLE": "CLE", "DAL": "DAL", "DEN": "DEN", "DET": "DET", "GS": "GS",
-                  "HOU": "HOU", "IND": "IND", "LAC": "LAC", "LAL": "LAL", "MEM": "MEM",
-                  "MIA": "MIA", "MIL": "MIL", "MIN": "MIN", "NO": "NOP", "NY": "NYK",
-                  "OKC": "OKC", "ORL": "ORL", "PHI": "PHI", "PHX": "PHX", "POR": "POR",
-                  "SAC": "SAC", "SA": "SAS", "TOR": "TOR", "UTAH": "UTA", "WSH": "WAS"}
-    for status, field, label in (("Out", "out_players", "OUT"),):
-        names, bench = [], 0
-        for team_side in ("away", "home"):
-            players = row.get(f"{team_side}_{field}") or []
-            if isinstance(players, str):
-                try:
-                    players = json.loads(players)
-                except json.JSONDecodeError:
-                    players = []
-            for player in players if isinstance(players, list) else []:
-                if player.get("mpg", 0) >= 22:
-                    names.append(player.get("name", ""))
-                else:
-                    bench += 1
-            bench += row.get(f"{team_side}_bench_{field.removesuffix('_players')}_count", 0) or 0
-        if not names and not bench:
-            source = row.get("reason", "")
-            details = re.findall(
-                rf"(?:away|home) ([^;:]+): {status}, (\d+(?:\.\d+)?) MPG", source)
-            names.extend(name for name, mpg in details if float(mpg) >= 22)
-            bench += sum(float(mpg) < 22 for _, mpg in details)
-        if names or bench:
-            shown = ", ".join(names)
-            suffix = f" (+{bench} bench out)" if shown and bench else f"+{bench} bench out" if bench else ""
-            parts.append(f"{label}: {shown}{suffix}")
-    for lost_side, opponent_side in (("away", "home"), ("home", "away")):
-        points = row.get(f"{lost_side}_defense_collapse_points") or 0
-        if points > 0:
-            opponent = team_names.get(row.get(opponent_side, ""), row.get(opponent_side, "opponent"))
-            parts.append(f"Def collapse boosts {opponent} (+{points:.1f})")
-    if edge is None:
-        edge = row.get("edge")
-    if edge not in (None, ""):
-        parts.append(f"{float(edge):+.1f} pp edge")
-    fatigued = [team_names.get(row.get(s, ""), row.get(s, s)) for s in ("away", "home")
-                if row.get(f"{s}_b2b")]
-    if not fatigued and "B2B fatigue" in row.get("reason", ""):
-        if re.search(r"away and home B2B fatigue", row["reason"]):
-            fatigued = ["Away", "Home"]
-        else:
-            fatigued = re.findall(r"(?:away|home) B2B fatigue", row["reason"])
-            fatigued = [entry.split()[0].title() for entry in fatigued]
-    if fatigued:
-        parts.append("B2B fatigue: " + ", ".join(fatigued))
-    pace_delta = sum(row.get(f"{s}_pace_adjustment") or 0 for s in ("away", "home"))
-    if pace_delta:
-        parts.append(f"lineup pace {pace_delta:+.1f}")
-    if not any("Def collapse" in part for part in parts):
-        collapse = re.search(r"Def collapse boosts ([^(;]+) \(([+]?\d+(?:\.\d+)?)\)",
-                             row.get("reason", ""))
-        if collapse:
-            parts.append(f"Def collapse boosts {collapse[1].strip()} ({float(collapse[2]):+.1f})")
-    if not parts:
-        reason = row.get("reason", "")
-        reason = re.sub(r"(?:, )?(?:PTS/36 [\d.]+, )?estimated DRtg [\d.]+", "", reason)
-        reason = re.sub(r"(?:, )?\d+(?:\.\d+)? MPG", "", reason)
-        reason = re.sub(r"Injury Rates Incomplete; ?", "", reason)
-        reason = re.sub(r";\s*;", ";", reason).strip(" ;")
-        reason = re.sub(r"(?:away|home) [^;:]+: (?:Out|Doubtful), [^;]+", "", reason)
-        reason = re.sub(r"edge [+-]?\d+(?:\.\d+)? pts", "", reason, flags=re.I)
-        reason = re.sub(r"pace/defense boost [+-]?\d+(?:\.\d+)?", "", reason, flags=re.I)
-        reason = re.sub(r";\s*;", ";", reason).strip(" ;")
-        parts.append(reason or (code or "Availability data unavailable").replace("_", " ").title())
-    result = "; ".join(parts)
-    if len(result) > 176:
-        result = result[:173].rsplit(" ", 1)[0] + "..."
-    return result
+    if code:
+        return code.replace("_", " ").title()
+    direction = 1 if side == "over" else -1
+    drivers, drags = [], []
+    model, line = row.get("model_total"), row.get("fd_total")
+    if model is not None and line is not None:
+        (drivers if direction * (model - line) >= 0 else drags).append("Four Factors matchup")
+    pace, prior = row.get("pace"), row.get("league_pace")
+    if pace is not None and prior is not None and abs(pace - prior) >= .5:
+        (drivers if direction * (pace - prior) > 0 else drags).append("pace")
+    if any(float(row.get(f"{s}_defense_collapse_points") or 0) > 0 for s in ("away", "home")):
+        (drivers if side == "over" else drags).append("anchor defender OUT")
+    if any(float(row.get(f"{s}_injury_gross") or 0) < 0 for s in ("away", "home")):
+        (drags if side == "over" else drivers).append("scorer OUT")
+    if any(row.get(f"{s}_{status}_players") for s in ("away", "home")
+           for status in ("doubtful", "questionable")):
+        drags.append("injury uncertainty")
+    move = row.get("market_move")
+    if move is not None and abs(move) > .01:
+        (drivers if direction * move > 0 else drags).append(
+            "upward steam" if move > 0 else "downward steam")
+    price = row.get(f"fd_{side}_price")
+    if price is None:
+        drags.append("alternate price unavailable")
+    elif price < -110:
+        drags.append("higher vig")
+    if not row.get("injury_source"):
+        drags.append("injury review unavailable")
+    return (" + ".join(drivers) or "Limited supporting signals") + (
+        "; " + " & ".join(drags) if drags else "")
 
 
 def historical_rows(path):
@@ -127,7 +81,7 @@ def invalidate_bad_snapshot(row):
     except (TypeError, ValueError, KeyError):
         valid = False
     if not valid:
-        row.update(away_proj="", home_proj="", total_proj="", edge="", odds="",
+        row.update(away_proj="", home_proj="", total_proj="", edge="", odds="", composite_score="",
                    four_factors_probability="", market_blend_probability="", win_probability="",
                    decision="PASS", tier="PASS", block_code="INVALID_SNAPSHOT",
                    reason="Invalid pre-tip projection; not eligible for grading", result="INVALID_SNAPSHOT")
@@ -141,7 +95,7 @@ def decisions(rows, day):
         for side in ("over", "under"):
             target = row[f"fd_{side}_target"]
             tier = row[f"fd_{side}_rating"]
-            active = tier in {"TOP PRIORITY", "PLAY", "STRONG LEAN"}
+            active = tier in {"TOP PRIORITY", "PLAY", "STRONG LEAN", "LEAN"}
             code = "MARKET_UNAVAILABLE" if target is None else ""
             edge = row.get(f"fd_{side}_edge")
             price = row.get(f"fd_{side}_price")
@@ -161,6 +115,7 @@ def decisions(rows, day):
                                 four_factors_probability=row[f"fd_{side}_probability"],
                                 market_blend_probability=row.get(f"fd_{side}_blend"),
                                 win_probability=row.get(f"fd_{side}_win_probability"),
+                                composite_score=row.get(f"fd_{side}_composite"),
                                 decision="PLAY" if active else "PASS", tier=tier, block_code=code,
                                 reason=reason, result="", away_score="", home_score=""))
     return records
@@ -207,7 +162,7 @@ def update(rows, day, directory, *, now=None, fetch=None, legacy_path=LEGACY_LED
                        reason="No pre-tip snapshot; not eligible for grading",
                        main_line=None, buy_down_line=None, edge=None, odds=None,
                        four_factors_probability=None, market_blend_probability=None,
-                       win_probability=None, result="NO_PRETIP_SNAPSHOT")
+                       win_probability=None, composite_score=None, result="NO_PRETIP_SNAPSHOT")
             history[key] = row
     if fetch is None:
         from grade_nba import scoreboard

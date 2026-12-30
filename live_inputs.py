@@ -112,6 +112,7 @@ def parse_team_statistics(payload):
             pts36=max(5., min(42., pts36)) if pts36 is not None else DEFAULT_PLAYER_PTS36,
             mpg=minutes if minutes is not None else 0.,
             drtg=max(98., min(126., drtg)) if drtg is not None else DEFAULT_PLAYER_DRTG,
+            defense_verified=drtg is not None,
             rebounds=per_game(stats, games_played, ("avgrebounds", "reboundspergame"), "rebounds"),
             stocks=per_game(stats, games_played, ("avgsteals", "stealspergame"), "steals")
                    + per_game(stats, games_played, ("avgblocks", "blockspergame"), "blocks"),
@@ -310,6 +311,8 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
     replacement_fields = {}
     rates = dict(rates)
     replacement_totals = dict(replacement_totals or {})
+    verified_defense = {key for key, values in replacement_totals.items()
+                        if len(values) > 7 and values[7] > 0}
     team_statistics = team_statistics or {}
     for side in ("away", "home"):
         team = teams[side]
@@ -320,16 +323,21 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
         if not 85 <= team_pace <= 115:
             team_pace = DEFAULT_TEAM_PACE
         for player_id, player in live_team.get("players", {}).items():
+            if player.get("defense_verified", "drtg" in player):
+                verified_defense.add((team, player_id))
             mpg = player.get("mpg") or 0
             rate = rates.get(player_id, (0, 0, 0))
             if mpg > 0 or player_id in rates:
                 use_mpg = mpg or rate[1]
                 use_pts36 = player.get("pts36") or (rate[0] * 36 / rate[1] if rate[1] else DEFAULT_PLAYER_PTS36)
-                use_drtg = player.get("drtg") or team_drtg
+                previous = replacement_totals.get((team, player_id), [0.] * 11)
+                if not player.get("defense_verified", "drtg" in player) and len(previous) > 7 and previous[7] > 0:
+                    use_drtg = 100 * previous[6] / previous[7]
+                else:
+                    use_drtg = player.get("drtg") or team_drtg
                 rates[player_id] = (use_pts36 * use_mpg / 36, use_mpg, max(rate[2], 1))
                 possessions = max(team_pace, 1) * use_mpg / 48
                 usage = player.get("usage") or (player.get("rebounds", 0) + player.get("stocks", 0) + 10)
-                previous = replacement_totals.get((team, player_id), [0.] * 11)
                 replacement_totals[team, player_id] = [
                     use_pts36 * use_mpg / 36, use_mpg, usage, possessions, previous[4] if len(previous) > 4 else 0,
                     previous[5] if len(previous) > 5 else 1, use_drtg * possessions / 100, possessions,
@@ -353,10 +361,13 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
         creator_status = (str(latest[side, creator][1].get("status", "")).strip().title()
                           if (side, creator) in latest else "Active" if creator else "Unknown")
         replacement_fields[f"{side}_creator_status"] = creator_status
-        for pid in questionable:
+        uncertain_players = []
+        for pid in sorted(questionable):
             if pid in rates and rates[pid][1] >= 24:
                 item = latest[side, pid][1]
                 notes.append(f"{side} {item['athlete'].get('displayName', pid)}: {item['status']}, {rates[pid][1]:.1f} MPG")
+                uncertain_players.append(dict(name=item["athlete"].get("displayName", pid),
+                                              mpg=rates[pid][1], status=str(item["status"]).strip().title()))
         team_history = recent.get(teams[side], [])
         played = team_history[-1][0] - team_history[-1][1] if team_history and team_history[-1] else set()
         live_player_ids = set(live_team.get("players", {}))
@@ -388,6 +399,14 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
             if minutes >= 22:
                 absent_names.setdefault(str(item.get("status", "")).title(), []).append(
                     dict(name=label, mpg=minutes, status=str(item.get("status", "")).title()))
+            known_games = [game for game in team_history[-7:] if game is not None]
+            missed = sum(pid not in played_ids and pid not in unknown
+                         for played_ids, unknown in known_games)
+            if missed >= 4:
+                notes.append(f"{side} {label}: Out, already absent in {missed} recent games")
+                continue
+            newly_out_anchor = (any(pid in played_ids for played_ids, _ in known_games)
+                                and (team, pid) in verified_defense)
             missing = entries.get(pid)
             if missing is None:
                 possessions = team_pace * minutes / 48
@@ -412,7 +431,7 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
                                      if len(replacement) > 7 and replacement[7] else team_drtg)
                 missing_drtg = (100 * missing[6] / missing[7]
                                 if len(missing) > 7 and missing[7] else DEFAULT_TEAM_DRTG)
-                if missing_drtg < team_drtg or (len(missing) > 9 and missing[9] >= 1.5):
+                if newly_out_anchor and (missing_drtg < team_drtg or (len(missing) > 9 and missing[9] >= 1.5)):
                     defense[side] += max(0., replacement_drtg - missing_drtg) * assigned / 48 / 5
                 replacement_pace = replacement[10] / replacement[7] if len(replacement) > 10 else team_pace
                 if not 85 <= replacement_pace <= 115:
@@ -423,7 +442,7 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
             if left > 0:
                 offset += DEFAULT_PLAYER_PTS36 / 36 * left
                 missing_drtg = 100 * missing[6] / missing[7]
-                if missing_drtg < team_drtg or (len(missing) > 9 and missing[9] >= 1.5):
+                if newly_out_anchor and (missing_drtg < team_drtg or (len(missing) > 9 and missing[9] >= 1.5)):
                     defense[side] += max(0., DEFAULT_PLAYER_DRTG - missing_drtg) * left / 48 / 5
             offset += .25 * lost
             if status != "Unavailable":
@@ -438,14 +457,16 @@ def injury_override(payload, comp, rates, recent, capture, game_id, order, repla
                                    f"{side}_replacement_detail": f"estimated opponent scoring impact {defense[side]:+.2f} points",
                                    f"{side}_defense_adj_per100": defense[side],
                                    f"{side}_defense_collapse_points": defense_points,
-                                   f"{side}_pace_adjustment": pace_adjustments[side],
+                                   f"{side}_defense_collapse_verified": bool(defense_points),
+                                   f"{side}_pace_adjustment": max(0., pace_adjustments[side]),
                                    f"{side}_team_drtg": team_drtg, f"{side}_team_pace": team_pace,
                                    f"{side}_out_players": absent_names["Out"],
-                                   f"{side}_doubtful_players": absent_names["Doubtful"],
+                                   f"{side}_doubtful_players": [p for p in uncertain_players if p["status"] == "Doubtful"],
+                                   f"{side}_questionable_players": [p for p in uncertain_players if p["status"] == "Questionable"],
                                    f"{side}_bench_out_count": bench_counts["Out"],
                                    f"{side}_bench_doubtful_count": bench_counts["Doubtful"]})
     detail = " | ".join(notes) or "No Out/Doubtful players listed by ESPN"
-    return dict(slate_order=str(order), injury_review="Adjusted" if any(adjustments.values()) else "Clear",
+    return dict(slate_order=str(order), injury_review="Adjusted" if any(adjustments.values()) or any(defense.values()) else "Clear",
                 injury_review_utc=capture.isoformat(), injury_source=f"ESPN {source} | {detail}",
                 away_points_adj=str(adjustments["away"]), home_points_adj=str(adjustments["home"]),
                 injury_auto_status="ESPN_REVIEWED",

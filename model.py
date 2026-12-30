@@ -115,12 +115,15 @@ def forecast(game, history, baseline, injury, include_baseline_sides=False, work
         (number(injury, "home_pace_adjustment") or 0)
         + (number(injury, "away_pace_adjustment") or 0)
     ) / 2
-    away_defense_impact = number(injury, "away_defense_collapse_points")
-    if away_defense_impact is None:
-        away_defense_impact = (number(injury, "away_defense_adj_per100") or 0) * pace / 100
-    home_defense_impact = number(injury, "home_defense_collapse_points")
-    if home_defense_impact is None:
-        home_defense_impact = (number(injury, "home_defense_adj_per100") or 0) * pace / 100
+    def verified_defense_impact(side):
+        verified = injury.get(f"{side}_defense_collapse_verified")
+        if str(verified).lower() not in {"true", "1"}:
+            return 0.
+        points = number(injury, f"{side}_defense_collapse_points")
+        return points if points is not None else (number(injury, f"{side}_defense_adj_per100") or 0) * pace / 100
+
+    away_defense_impact = verified_defense_impact("away")
+    home_defense_impact = verified_defense_impact("home")
     home_adjust += away_defense_impact
     away_adjust += home_defense_impact
     cross_home += away_defense_impact
@@ -205,7 +208,10 @@ def run(games, slate, *, include_baseline_sides=False, workload=None):
             tip = instant(game["tip_utc"])
             for timestamp, source, required in (
                 ("injury_review_utc", "injury_source",
-                 any(override.get(k) for k in ("injury_review", "away_points_adj", "home_points_adj"))),
+                 any(override.get(f"{side}_{field}") for side in ("away", "home")
+                     for field in ("points_adj", "defense_collapse_points", "defense_adj_per100",
+                                   "defense_collapse_verified", "pace_adjustment", "doubtful_players",
+                                   "questionable_players")) or bool(override.get("injury_review"))),
                 ("fanduel_capture_utc", "fanduel_source",
                  any(override.get(k) for k in ("fanduel_total", "fanduel_verified_alt", "fanduel_open", "fanduel_close"))),
             ):

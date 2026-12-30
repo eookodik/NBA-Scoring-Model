@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 from model import ET, instant, number
 
-TOP_RATINGS = {"TOP PRIORITY", "PLAY", "STRONG LEAN"}
+TOP_RATINGS = {"TOP PRIORITY", "PLAY", "STRONG LEAN", "LEAN"}
 
 TEAM_NAMES = dict(
     ATL="Hawks", BOS="Celtics", BKN="Nets", CHA="Hornets", CHI="Bulls", CLE="Cavaliers",
@@ -86,13 +86,31 @@ def fanduel_totals(games, day, *, now=None, events=None, opening_quotes=None):
     return totals
 
 
-def rating(primary, blend, guardrail, *, edge, under=False):
-    if primary is None or edge is None:
-        return "PASS"
-    if edge >= 4.5 and primary >= .57:
+def composite_score(projection, target, win, spread, four, current, pace, league_pace, move, price, side,
+                    injury_uncertainty=0):
+    """Combine bounded, continuous directional signals; missing metadata uses neutral priors."""
+    if projection is None or target is None or win is None or current is None:
+        return None
+    direction = 1 if side == "over" else -1
+    bound = lambda value: max(0., min(100., value))
+    line_edge = bound(50 + 5 * direction * (projection - target))
+    confidence = bound(50 + 180 * (win - .5) - 1.5 * (spread - 12) - 4 * injury_uncertainty)
+    matchup = bound(50 + 4 * direction * (four - current)
+                    + 2 * direction * (pace - league_pace))
+    implied = ((abs(price) if price < 0 else 100) / (abs(price) + 100)
+               if price is not None else 110 / 210)
+    market = bound(65 + 5 * direction * (move if move is not None else 0)
+                   - 100 * (implied - 110 / 210))
+    return .35 * line_edge + .25 * confidence + .25 * matchup + .15 * market
+
+
+def rating(score):
+    if score is not None and score >= 75:
         return "TOP PRIORITY"
-    if 3.0 <= edge < 4.5 and primary >= .545:
+    if score is not None and score >= 65:
         return "STRONG LEAN"
+    if score is not None and score >= 58:
+        return "LEAN"
     return "PASS"
 
 
@@ -215,8 +233,8 @@ def write_slate(path, rows, day, *, generated=None, history=None):
         lines.append(f"| {label} | {wins}–{losses} | {pct} |")
     def table(title, selected, upcoming=False):
         lines.extend(["", f"## {title}", "",
-                      "| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Decision | Reason |",
-                      "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---|"])
+                      "| Start ET | Matchup | Away | Home | Total | Pick / Odds | Edge | Four Factors % | Market Blend % | Win % | Composite | Decision | Reason |",
+                      "|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---|"])
         for record in selected:
             side = record["market"]
             target, price = record["buy_down_line"], record["odds"]
@@ -243,7 +261,7 @@ def write_slate(path, rows, day, *, generated=None, history=None):
                 decision += f' · {record["tier"]}'
             lines.append(f'| {tip} | {record["matchup"]} | {score("away_proj")} | '
                          f'{score("home_proj")} | {score("total_proj")} | {pick} | '
-                         f'{edge} | {ff_pct} | {blend_pct} | {pct} | {decision} | {reason} |')
+                         f'{edge} | {ff_pct} | {blend_pct} | {pct} | {score("composite_score")} | {decision} | {reason} |')
     for side in ("Over", "Under"):
         table(f"Today's {side} Totals",
               [r for r in records if r["date"] == day.isoformat() and r["market"] == side])
