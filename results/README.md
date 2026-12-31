@@ -1,6 +1,6 @@
 # NBA daily picks · 2026-12-30
 
-Updated 2026-12-30 10:42 PM ET
+Updated 2026-12-30 10:49 PM ET
 
 ## PLAY vs. PASS Performance Scorecard
 
