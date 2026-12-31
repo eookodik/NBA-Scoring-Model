@@ -1,6 +1,6 @@
 # NBA daily picks · 2026-12-31
 
-Updated 2026-12-31 02:55 AM ET
+Updated 2026-12-31 12:40 PM ET
 
 ## PLAY vs. PASS Performance Scorecard
 
@@ -13,15 +13,15 @@ Updated 2026-12-31 02:55 AM ET
 
 | Time | Matchup | Proj | Pick/Odds | FF% | Mkt% | Win% | Edge | Decision | Reason |
 |---|---|---:|---|---:|---:|---:|---:|---|---|
-| 1:00 PM | Spurs @ Hornets | 209.4 | Over 203.5 / -148 FD | 78.9% | 62.8% | 62.8% | +3.1 | STRONG LEAN (75.0) | slow pace; high vig |
-| 3:00 PM | Bucks @ Hawks | 229.3 | Over 225.5 / -146 FD | 63.6% | 58.4% | 58.4% | -0.9 | LEAN (63.1) | fast pace; Bucks {'name': 'Myles Turner', 'mpg': 26.157894736842106, 'status': 'Out'} |
-| 3:00 PM | Clippers @ Cavaliers | 229.7 | Over 226.5 / -146 FD | 58.0% | 57.0% | 57.0% | -2.4 | LEAN (58.4) | high vig |
-| 3:00 PM | Magic @ Pacers | 218.1 | Over 214.5 / -148 FD | 61.7% | 57.9% | 57.9% | -1.8 | LEAN (60.5) | slow pace; high vig |
-| 4:00 PM | Nuggets @ Timberwolves | 231.7 | Over 227.5 / -148 FD | 66.4% | 59.1% | 59.1% | -0.5 | STRONG LEAN (66.3) | fast pace; Nuggets {'name': 'Derrick Jones Jr.', 'mpg': 26.6, 'status': |
-| 6:00 PM | Nets @ Kings | 224.9 | Over 221.5 / -150 FD | 59.9% | 57.5% | 57.5% | -2.5 | LEAN (59.6) | high vig |
-| 8:00 PM | Heat @ Thunder | 229.3 | Over 226.5 / -144 FD | 54.8% | 56.2% | 56.2% | -2.8 | PASS (55.8) | high vig |
+| 1:00 PM | Spurs @ Hornets | 209.4 | Over 203.5 / -144 FD | 78.9% | 62.8% | 62.8% | +3.8 | TOP PRIORITY (75.1) | slow pace; high vig |
+| 3:00 PM | Bucks @ Hawks | 229.3 | Over 225.5 / -148 FD | 63.6% | 58.4% | 58.4% | -1.3 | LEAN (63.1) | fast pace; Bucks {'name': 'Myles Turner', 'mpg': 26.157894736842106, 'status': 'Out'} |
+| 3:00 PM | Clippers @ Cavaliers | 229.7 | Over 226.5 / -144 FD | 58.0% | 57.0% | 57.0% | -2.0 | LEAN (58.5) | high vig |
+| 3:00 PM | Magic @ Pacers | 218.1 | Over 214.5 / -140 FD | 61.7% | 57.9% | 57.9% | -0.4 | LEAN (60.7) | slow pace; high vig |
+| 4:00 PM | Nuggets @ Timberwolves | 232.4 | Over 228.5 / -142 FD | 64.4% | 58.6% | 58.6% | -0.1 | LEAN (64.8) | fast pace; Nuggets {'name': 'Derrick Jones Jr.', 'mpg': 26.6, 'status': |
+| 6:00 PM | Nets @ Kings | 224.9 | Over 221.5 / -152 FD | 59.9% | 57.5% | 57.5% | -2.9 | LEAN (59.6) | high vig |
+| 8:00 PM | Heat @ Thunder | 227.8 | Over 224.5 / -146 FD | 59.1% | 57.3% | 57.3% | -2.1 | LEAN (59.1) | high vig |
 | 8:00 PM | Lakers @ Pelicans | 226.2 | Over 223.5 / -154 FD | 53.9% | 56.0% | 56.0% | -4.7 | PASS (55.1) | high vig |
-| 9:00 PM | Knicks @ Suns | 214.7 | Over 209.5 / -156 FD | 74.4% | 61.4% | 61.4% | +0.4 | STRONG LEAN (70.9) | slow pace; high vig |
+| 9:00 PM | Knicks @ Suns | 216.2 | Over 211.5 / -144 FD | 70.6% | 60.3% | 60.3% | +1.3 | STRONG LEAN (67.8) | slow pace; high vig |
 
 ## Upcoming NBA Slate (Next 72 Hours)
 
