@@ -20,7 +20,7 @@ FIELDS = ("game_id", "date", "start_et", "matchup", "market", "main_line",
 def compact_reason(row, *, side=None, code=None, edge=None):
     if code:
         return code.replace("_", " ").title()
-    from slate_report import TEAM_NAMES
+    from slate_report import TEAM_NAMES, injury_description
 
     parts = []
     pace, prior = row.get("pace"), row.get("league_pace")
@@ -36,8 +36,8 @@ def compact_reason(row, *, side=None, code=None, edge=None):
             continue
         team = TEAM_NAMES.get(row.get(team_side), row.get(team_side, "Team"))
         out = row.get(f"{team_side}_out_players") or []
-        name = out[0] if isinstance(out, (list, tuple)) and out else None
-        parts.append(f"{team} {name} def out" if name else f"{team} def out")
+        player = injury_description(out[0]) if isinstance(out, (list, tuple)) and out else None
+        parts.append(f"{team}: {player} (def out)" if player else f"{team} def out")
 
     if not any("def out" in part for part in parts):
         for team_side in ("away", "home"):
@@ -46,8 +46,8 @@ def compact_reason(row, *, side=None, code=None, edge=None):
                 continue
             team = TEAM_NAMES.get(row.get(team_side), row.get(team_side, "Team"))
             out = row.get(f"{team_side}_out_players") or []
-            name = out[0] if isinstance(out, (list, tuple)) and out else None
-            parts.append(f"{team} {name} out" if name else f"{team} scorer out")
+            player = injury_description(out[0]) if isinstance(out, (list, tuple)) and out else None
+            parts.append(f"{team}: {player}" if player else f"{team} scorer out")
 
     move = row.get("market_move")
     if move is not None and abs(move) > .01:

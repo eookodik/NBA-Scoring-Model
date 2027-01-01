@@ -15,10 +15,10 @@ Updated 2027-01-01 03:10 AM ET
 |---|---|---:|---|---:|---:|---:|---:|---|---|
 | 5:00 PM | Spurs @ Wizards | 218.1 | Over 214.5 / -146 FD | 62.0% | 58.0% | 58.0% | -1.4 | LEAN (60.9) | slow pace; high vig |
 | 7:30 PM | Clippers @ Raptors | 218.2 | Over 213.5 / -158 FD | 70.5% | 60.3% | 60.3% | -1.0 | STRONG LEAN (67.9) | high vig |
-| 7:30 PM | Magic @ Pistons | 212.6 | Over 206.5 / -148 FD | 80.2% | 63.2% | 63.2% | +3.5 | TOP PRIORITY (77.0) | slow pace; Pistons {'name': 'John Collins', 'mpg': 25.29032258064516, 'status': 'Out'} |
+| 7:30 PM | Magic @ Pistons | 212.6 | Over 206.5 / -148 FD | 80.2% | 63.2% | 63.2% | +3.5 | TOP PRIORITY (77.0) | slow pace; Pistons: John Collins Out |
 | 8:00 PM | 76ers @ Bucks | 226.4 | Over 223.5 / -146 FD | 55.7% | 56.4% | 56.4% | -2.9 | PASS (56.4) | high vig |
 | 8:30 PM | Mavericks @ Rockets | 222.0 | Over 217.5 / -150 FD | 69.5% | 60.0% | 60.0% | -0.0 | STRONG LEAN (67.1) | slow pace; high vig |
-| 9:30 PM | Celtics @ Jazz | 229.2 | Over 222.5 / -150 FD | 84.1% | 64.6% | 64.6% | +4.6 | TOP PRIORITY (79.7) | fast pace; Jazz {'name': 'Jaxson Hayes', 'mpg': 23.275862068965516, 'status': 'Out'} |
+| 9:30 PM | Celtics @ Jazz | 229.2 | Over 222.5 / -150 FD | 84.1% | 64.6% | 64.6% | +4.6 | TOP PRIORITY (79.7) | fast pace; Jazz: Jaxson Hayes Out |
 
 ## Upcoming NBA Slate (Next 72 Hours)
 
