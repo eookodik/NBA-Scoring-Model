@@ -258,6 +258,36 @@ class SlateTrackingTests(unittest.TestCase):
         self.assertEqual(dashboard_reason({"reason": "Jazz {'name': 'Jaxson Hayes', 'mpg':"}),
                          "Jazz: injury details unavailable")
 
+    def test_frozen_injury_reasons_are_cleaned_in_exports(self):
+        row = self.row()
+        day = date(2026, 12, 10)
+        reason = "slow pace; Pistons {'name': 'John Collins', 'mpg': 25.29, 'status': 'Out'}"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            now = datetime(2026, 12, 10, 18, tzinfo=ET)
+            update([row], day, path, now=now, fetch=lambda _: {}, legacy_path=path / "missing")
+            history_path = path / "history_log.csv"
+            with history_path.open(newline="", encoding="utf-8") as handle:
+                reader = csv.DictReader(handle)
+                fields, records = reader.fieldnames, list(reader)
+            records[0]["reason"] = reason
+            with history_path.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+                writer.writeheader()
+                writer.writerows(records)
+
+            frozen = update([row], day, path, now=datetime(2026, 12, 10, 20, tzinfo=ET),
+                            fetch=lambda _: {}, legacy_path=path / "missing")
+            with history_path.open(newline="", encoding="utf-8") as handle:
+                reader = csv.DictReader(handle)
+                self.assertEqual(reader.fieldnames, fields)
+                exported = list(reader)
+            slate = json.loads((path / "daily_slate.json").read_text())
+            expected = "slow pace; Pistons: John Collins Out"
+            self.assertEqual(frozen[0]["reason"], reason)
+            self.assertEqual(exported[0], dict(records[0], reason=expected))
+            self.assertEqual(slate[0], dict(exported[0]))
+
 
 if __name__ == "__main__":
     unittest.main()
