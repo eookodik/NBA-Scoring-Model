@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 from model import ET, instant
-from slate_report import matchup_name
+from slate_report import clean_saved_injuries, matchup_name
 
 LEGACY_LEDGER = Path(__file__).resolve().parent / "data/nba_settled_log.csv"
 FIELDS = ("game_id", "date", "start_et", "matchup", "market", "main_line",
@@ -203,11 +203,12 @@ def update(rows, day, directory, *, now=None, fetch=None, legacy_path=LEGACY_LED
                              "WIN" if (total > line) == (row["market"] == "Over") else "LOSS")
             row["away_score"], row["home_score"] = away, home
     result = sorted(history.values(), key=lambda r: (r["date"], r["start_et"], r["matchup"], r["market"]))
+    exported = [dict(row, reason=clean_saved_injuries(row.get("reason") or "")) for row in result]
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS, lineterminator="\n")
         writer.writeheader()
-        writer.writerows(result)
+        writer.writerows(exported)
     keys = {(r["date"], r["game_id"], r["market"]) for r in evaluated}
-    slate = [r for r in result if (r["date"], r["game_id"], r["market"]) in keys]
+    slate = [r for r in exported if (r["date"], r["game_id"], r["market"]) in keys]
     (directory / "daily_slate.json").write_text(json.dumps(slate, indent=2) + "\n", encoding="utf-8")
     return result

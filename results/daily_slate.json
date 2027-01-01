@@ -124,7 +124,7 @@
     "decision": "PLAY",
     "tier": "TOP PRIORITY",
     "block_code": "",
-    "reason": "slow pace; Pistons {'name': 'John Collins', 'mpg': 25.29032258064516, 'status': 'Out'}",
+    "reason": "slow pace; Pistons: John Collins Out",
     "result": "",
     "away_score": "",
     "home_score": ""
@@ -150,7 +150,7 @@
     "decision": "PASS",
     "tier": "PASS",
     "block_code": "",
-    "reason": "slow pace; Pistons {'name': 'John Collins', 'mpg': 25.29032258064516, 'status': 'Out'}",
+    "reason": "slow pace; Pistons: John Collins Out",
     "result": "",
     "away_score": "",
     "home_score": ""
@@ -280,7 +280,7 @@
     "decision": "PLAY",
     "tier": "TOP PRIORITY",
     "block_code": "",
-    "reason": "fast pace; Jazz {'name': 'Jaxson Hayes', 'mpg': 23.275862068965516, 'status': 'Out'}",
+    "reason": "fast pace; Jazz: Jaxson Hayes Out",
     "result": "",
     "away_score": "",
     "home_score": ""
@@ -306,7 +306,7 @@
     "decision": "PASS",
     "tier": "PASS",
     "block_code": "",
-    "reason": "fast pace; Jazz {'name': 'Jaxson Hayes', 'mpg': 23.275862068965516, 'status': 'Out'}",
+    "reason": "fast pace; Jazz: Jaxson Hayes Out",
     "result": "",
     "away_score": "",
     "home_score": ""
