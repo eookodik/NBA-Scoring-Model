@@ -1,6 +1,6 @@
 # NBA daily picks · 2027-01-01
 
-Updated 2027-01-01 11:30 AM ET
+Updated 2027-01-01 11:32 AM ET
 
 ## PLAY vs. PASS Performance Scorecard
 
