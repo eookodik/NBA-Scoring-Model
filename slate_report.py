@@ -1,5 +1,6 @@
 """Publish a FanDuel-based slate view without changing the DraftKings ledger."""
 
+import ast
 from datetime import datetime, timedelta, timezone
 import json
 from itertools import combinations
@@ -206,6 +207,36 @@ def actual_alt_prices(row):
     return " / ".join(offers) or "—"
 
 
+def injury_description(player):
+    if isinstance(player, dict):
+        name, status = player.get("name"), player.get("status")
+    else:
+        name, status = player, "Out"
+    if not isinstance(name, str) or not name.strip():
+        return None
+    status = status.strip() if isinstance(status, str) and status.strip() else "Out"
+    return f"{name.strip()} {status}".replace("|", " ").replace("\n", " ").replace("\r", " ")
+
+
+def clean_saved_injuries(reason):
+    def replace(match):
+        try:
+            player = ast.literal_eval(match.group("player"))
+        except (ValueError, SyntaxError):
+            return f'{match.group("prefix")}{match.group("team")}: injury details unavailable'
+        description = injury_description(player) if isinstance(player, dict) else None
+        if description is None:
+            description = "injury details unavailable"
+        suffix = " (def)" if match.group("defense") else ""
+        return f'{match.group("prefix")}{match.group("team")}: {description}{suffix}'
+
+    return re.sub(
+        r"(?P<prefix>^|;\s*)(?P<team>[^;{}]+?)\s+(?P<player>\{[^{}]*(?:\}|$))"
+        r"(?P<defense>\s+def\s+out)?(?:\s+out)?",
+        replace, reason,
+    )
+
+
 def dashboard_reason(record):
     code = record.get("block_code")
     if code == "MARKET_UNAVAILABLE":
@@ -217,7 +248,7 @@ def dashboard_reason(record):
     if code:
         return "Blocked"
 
-    reason = str(record.get("reason") or "").strip()
+    reason = clean_saved_injuries(str(record.get("reason") or "").strip())
     if reason and "anchor defender out" not in reason.lower() and "scorer out" not in reason.lower():
         compact = reason.replace("Four Factors matchup", "matchup")
         compact = compact.replace("higher vig", "high vig")

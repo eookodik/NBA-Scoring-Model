@@ -225,6 +225,39 @@ class SlateTrackingTests(unittest.TestCase):
         self.assertNotIn("-145", reason)
         self.assertLessEqual(len(reason.split()), 10)
 
+    def test_injury_reasons_render_player_fields_not_dicts(self):
+        row = dict(home="DET", home_injury_gross=-2,
+                   home_out_players=[{"name": "John Collins", "status": "Out", "mpg": 25.29}],
+                   fd_over_price=-110)
+        self.assertEqual(compact_reason(row, side="over"), "Pistons: John Collins Out")
+        row.update(home_defense_collapse_points=2)
+        self.assertEqual(compact_reason(row, side="over"), "Pistons: John Collins Out (def out)")
+        row["home_out_players"] = ["John Collins"]
+        self.assertEqual(compact_reason(row, side="over"), "Pistons: John Collins Out (def out)")
+        row["home_out_players"] = [{"mpg": 25.29, "status": "Out"}]
+        self.assertEqual(compact_reason(row, side="over"), "Pistons def out")
+
+    def test_frozen_injury_reason_renders_cleanly_without_mutating_history(self):
+        from slate_report import dashboard_reason
+        reason = "slow pace; Pistons {'name': 'John Collins', 'mpg': 25.29, 'status': 'Out'}"
+        row = self.row()
+        from slate_tracking import decisions
+        saved = decisions([row], date(2026, 12, 10))
+        over = next(record for record in saved if record["market"] == "Over")
+        over["reason"] = reason
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "README.md"
+            write_slate(path, [row], date(2026, 12, 10), history=saved,
+                        generated=datetime(2026, 12, 10, 12, tzinfo=ET))
+            line = next(line for line in path.read_text().splitlines() if "Warriors @ Knicks" in line)
+        self.assertIn("slow pace; Pistons: John Collins Out", line)
+        self.assertNotIn("mpg", line)
+        self.assertNotIn("{", line)
+        self.assertEqual(line.count("|"), 11)
+        self.assertEqual(over["reason"], reason)
+        self.assertEqual(dashboard_reason({"reason": "Jazz {'name': 'Jaxson Hayes', 'mpg':"}),
+                         "Jazz: injury details unavailable")
+
 
 if __name__ == "__main__":
     unittest.main()
