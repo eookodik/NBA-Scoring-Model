@@ -1,6 +1,6 @@
 # NBA performance
 
-As of 2026-12-31 ET. Last Night and Last 7 Days use slate dates and exclude today.
+As of 2027-01-01 ET. Last Night and Last 7 Days use slate dates and exclude today.
 Win % = wins / (wins + losses); pushes and pending games are excluded. Final totals include overtime.
 Unders are paper-only; alternate availability and prices are not guaranteed.
 
