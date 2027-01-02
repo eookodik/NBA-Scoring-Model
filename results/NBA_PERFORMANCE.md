@@ -1,6 +1,6 @@
 # NBA performance
 
-As of 2027-01-01 ET. Last Night and Last 7 Days use slate dates and exclude today.
+As of 2027-01-02 ET. Last Night and Last 7 Days use slate dates and exclude today.
 Win % = wins / (wins + losses); pushes and pending games are excluded. Final totals include overtime.
 Unders are paper-only; alternate availability and prices are not guaranteed.
 
@@ -23,12 +23,12 @@ Season-to-date covers available published live reports, not a reconstructed back
 
 | Tier / side | W–L–P | Win % | Pending |
 |---|---:|---:|---:|
-| All | 5–2–0 | 71.4% | 0 |
-| PLAY | 2–0–0 | 100.0% | 0 |
+| All | 3–2–0 | 60.0% | 0 |
+| PLAY | 1–0–0 | 100.0% | 0 |
 | STRONG LEAN | 2–1–0 | 66.7% | 0 |
-| LEAN | 1–1–0 | 50.0% | 0 |
+| LEAN | 0–1–0 | 0.0% | 0 |
 | Over | 0–1–0 | 0.0% | 0 |
-| Under | 5–1–0 | 83.3% | 0 |
+| Under | 3–1–0 | 75.0% | 0 |
 
 ## Live Era (v2_live)
 
